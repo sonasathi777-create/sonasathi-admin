@@ -1,5 +1,13 @@
 # Sonasathi Dashboard Demo
 
+## Live Express/MongoDB management
+
+Keep this app in Next.js. `/manage` connects to Express using the `/api/v1` rewrite in `next.config.ts`, with HttpOnly session cookies. Copy `.env.example` to `.env.local` without overwriting existing settings and configure `BACKEND_URL`. Follow [backend setup](../backend/README.md) to create the first real administrator. Demo credentials do not grant API access.
+
+`/manage` supports creating jewellers, saving shop profiles, creating and publishing products, and updating store visit requests. The original dashboard below remains a local demo; its browser-storage data is separate from MongoDB.
+
+Run `npx playwright test e2e/live-api.spec.ts --workers=1` for the real API/proxy browser test after installing backend dependencies. It uses an isolated temporary MongoDB and an API on port 4011. It does not use your application database.
+
 Responsive Next.js dashboard for the Sonasathi admin and jeweller demo. Business records and compressed product images are stored in this browser profile; no application database is required.
 
 ## Run locally

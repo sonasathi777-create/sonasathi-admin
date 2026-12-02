@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { DEMO_ACCOUNTS, signInDemoAccount, signInToDemo } from "../src/services/demoSession";
 
 export default function Home() {
@@ -53,6 +54,7 @@ export default function Home() {
             <div className="mb-8">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#9a773e]">Account access</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight">Sign in</h2>
+              <Link href="/manage" className="mt-3 inline-block font-medium text-[#9a773e] underline">Sign in to the live backend →</Link>
               <p className="mt-2 text-sm text-gray-600">Use your demo account to continue to Sonasathi.</p>
             </div>
 
