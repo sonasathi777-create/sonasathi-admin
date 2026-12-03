@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { Activity, ArrowUpRight, CalendarDays, Gem, Images, UsersRound } from "lucide-react";
 import { getDemoSession, type DemoRole } from "../../services/demoSession";
@@ -60,7 +60,7 @@ export default function DashboardOverview({ role }: { role: DemoRole }) {
       </div>
       <div className="grid gap-5 xl:grid-cols-[1.3fr_0.7fr]">
         <section className="rounded-xl border border-[#e8e4da] bg-white p-5 shadow-sm"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold text-[#26312b]">Recent activity</h2><p className="mt-1 text-xs text-slate-500">Latest updates in your workspace</p></div><Activity size={18} className="text-[#a38957]" /></div>{activity.length ? <div className="divide-y divide-gray-100">{activity.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 py-3"><div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-[#f6f2e9] text-[#947642]"><Gem size={16} /></span><div><p className="text-sm font-medium text-slate-800">{item.label}</p><p className="text-xs text-slate-500">{data.jewellers.find((j) => j.id === item.jewellerId)?.shop.shopName ?? "Sonasathi"}</p></div></div><time className="text-xs text-slate-400">{new Date(item.createdAt).toLocaleDateString()}</time></div>)}</div> : <p className="py-8 text-center text-sm text-slate-500">No recent activity yet.</p>}</section>
-        <section className="rounded-xl border border-[#e8e4da] bg-white p-5 shadow-sm"><h2 className="font-semibold text-[#26312b]">Quick links</h2><p className="mt-1 text-xs text-slate-500">Go straight to a workspace</p><div className="mt-4 space-y-2">{links.map((slug) => <Link key={slug} href={`${role === "admin" ? "/admin/dashboard" : "/jeweller/dashboard"}${paths[slug] ? `/${paths[slug]}` : ""}`} className="flex items-center justify-between rounded-lg border border-gray-100 px-3.5 py-3 text-sm text-slate-700 hover:border-[#d6c49d] hover:bg-[#fbf9f4]"><span>{headings[slug]}</span><ArrowUpRight size={16} className="text-slate-400" /></Link>)}</div></section>
+        <section className="rounded-xl border border-[#e8e4da] bg-white p-5 shadow-sm"><h2 className="font-semibold text-[#26312b]">Quick links</h2><p className="mt-1 text-xs text-slate-500">Go straight to a workspace</p><div className="mt-4 space-y-2">{links.map((slug) => <Link key={slug} to={`${role === "admin" ? "/admin/dashboard" : "/jeweller/dashboard"}${paths[slug] ? `/${paths[slug]}` : ""}`} className="flex items-center justify-between rounded-lg border border-gray-100 px-3.5 py-3 text-sm text-slate-700 hover:border-[#d6c49d] hover:bg-[#fbf9f4]"><span>{headings[slug]}</span><ArrowUpRight size={16} className="text-slate-400" /></Link>)}</div></section>
       </div>
     </div>
   );

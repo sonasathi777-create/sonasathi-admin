@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { compressImage } from "../../utils/compressImage";
 import { getImageStorageMode, saveJewelleryImage } from "../../services/imageStorageService";
 
@@ -59,7 +58,7 @@ export default function ImageUploader({ productId, jewellerId, onSaved, replaceI
           onChange={(event) => { selectFiles(Array.from(event.target.files ?? [])); setError(""); }}
         />
       </label>
-      {previews.map((preview, index) => <Image key={preview} src={preview} alt={`Selected jewellery preview ${index + 1}`} width={480} height={320} unoptimized className="inline-block max-h-64 max-w-full rounded object-contain" />)}
+      {previews.map((preview, index) => <img key={preview} src={preview} alt={`Selected jewellery preview ${index + 1}`} width={480} height={320} className="inline-block max-h-64 max-w-full rounded object-contain" />)}
       {getImageStorageMode() === "localstorage" && <p className="text-xs text-amber-700">Demo storage uses browser quota. IndexedDB is the recommended option.</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button disabled={busy || !files.length} className="rounded-md bg-gray-900 px-4 py-2 text-sm text-white disabled:opacity-50">

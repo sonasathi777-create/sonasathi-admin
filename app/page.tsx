@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import Image from "next/image";
-import Link from "next/link";
+import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { DEMO_ACCOUNTS, signInDemoAccount, signInToDemo } from "../src/services/demoSession";
 
 export default function Home() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -18,7 +17,7 @@ export default function Home() {
       setError("That email and password do not match a Sonasathi demo account.");
       return;
     }
-    router.push(session.dashboard);
+    navigate(session.dashboard);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -34,7 +33,7 @@ export default function Home() {
           <div className="absolute -right-24 top-1/4 h-96 w-96 rounded-full border border-[#d8b675]/20" />
           <div className="absolute -right-8 top-[30%] h-64 w-64 rounded-full border border-[#d8b675]/25" />
           <div className="relative">
-            <Image src="/brand/sonasathi-logo.png" alt="Sonasathi" width={183} height={74} priority className="h-auto w-[183px] max-w-full rounded-md" />
+            <img src="/brand/sonasathi-logo.png" alt="Sonasathi" width={183} height={74} fetchPriority="high" className="h-auto w-[183px] max-w-full rounded-md" />
             <p className="mt-2 text-xs text-white/60">Jewellery business hub</p>
           </div>
           <div className="relative max-w-xl py-16">
@@ -48,13 +47,13 @@ export default function Home() {
         <section className="flex items-center justify-center px-5 py-12 sm:px-10">
           <div className="w-full max-w-md">
             <div className="mb-9 lg:hidden">
-              <Image src="/brand/sonasathi-logo.png" alt="Sonasathi" width={183} height={74} priority className="mb-3 h-auto w-[183px] max-w-full rounded-md" />
+              <img src="/brand/sonasathi-logo.png" alt="Sonasathi" width={183} height={74} fetchPriority="high" className="mb-3 h-auto w-[183px] max-w-full rounded-md" />
               <p className="mt-1 text-xs text-gray-500">Jewellery business hub</p>
             </div>
             <div className="mb-8">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#9a773e]">Account access</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight">Sign in</h2>
-              <Link href="/manage" className="mt-3 inline-block font-medium text-[#9a773e] underline">Sign in to the live backend →</Link>
+              <Link to="/manage" className="mt-3 inline-block font-medium text-[#9a773e] underline">Sign in to the live backend →</Link>
               <p className="mt-2 text-sm text-gray-600">Use your demo account to continue to Sonasathi.</p>
             </div>
 
@@ -75,7 +74,7 @@ export default function Home() {
               </div>
               <div className="grid gap-2">
                 {DEMO_ACCOUNTS.map((account) => (
-                  <button key={account.id} type="button" onClick={() => { const session = signInDemoAccount(account.id); if (session) router.push(session.dashboard); else setError("This jeweller account is inactive."); }} className="flex items-center justify-between rounded-lg border border-gray-200 px-3.5 py-3 text-left text-sm transition hover:border-[#c4a66d] hover:bg-[#fbf8f1]">
+                  <button key={account.id} type="button" onClick={() => { const session = signInDemoAccount(account.id); if (session) navigate(session.dashboard); else setError("This jeweller account is inactive."); }} className="flex items-center justify-between rounded-lg border border-gray-200 px-3.5 py-3 text-left text-sm transition hover:border-[#c4a66d] hover:bg-[#fbf8f1]">
                     <span className="font-medium text-gray-800">{account.name}</span>
                     <span className="text-xs text-gray-500">{account.role === "admin" ? "Admin" : "Jeweller"} →</span>
                   </button>

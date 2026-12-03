@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import Link from 'next/link';
+import { Link } from "react-router-dom";
 import { api, ApiError, type ApiUser } from '../../src/services/api';
 
 type Product = { id: string; jewellerId: string; name: string; category: string; actualPrice: number; status: string };
@@ -74,7 +74,7 @@ export default function ManagePage() {
         finally { setBusy(false); }
       }}>Sign out</button>}</header>
       {message && <p role="status" className="rounded-lg border border-[#d8b675] bg-white p-4">{message}</p>}
-      {!user ? <form onSubmit={login} className="max-w-md space-y-4 rounded-xl bg-white p-6 shadow-sm"><label className="block">Email<input name="email" type="email" required autoComplete="username" className={field} /></label><label className="block">Password<input name="password" type="password" required autoComplete="current-password" className={field} /></label><button className={button} disabled={busy}>Sign in</button><p className="text-sm text-gray-500">An administrator creates jeweller accounts. Demo credentials do not grant API access.</p><Link href="/" className="text-sm underline">Open the local demo</Link></form> : <>
+      {!user ? <form onSubmit={login} className="max-w-md space-y-4 rounded-xl bg-white p-6 shadow-sm"><label className="block">Email<input name="email" type="email" required autoComplete="username" className={field} /></label><label className="block">Password<input name="password" type="password" required autoComplete="current-password" className={field} /></label><button className={button} disabled={busy}>Sign in</button><p className="text-sm text-gray-500">An administrator creates jeweller accounts. Demo credentials do not grant API access.</p><Link to="/" className="text-sm underline">Open the local demo</Link></form> : <>
         {user.role === 'admin' && <section className="rounded-xl bg-white p-6 shadow-sm"><h2 className="mb-4 text-xl font-semibold">Create a jeweller account</h2><form className="grid gap-3 sm:grid-cols-4" onSubmit={event => {
           event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
           void run(async () => { await api('/manage/jewellers', { method: 'POST', body: JSON.stringify(Object.fromEntries(data)) }); form.reset(); }, 'Jeweller account created');

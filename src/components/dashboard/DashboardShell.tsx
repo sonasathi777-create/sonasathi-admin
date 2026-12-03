@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { Link } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity, Bell, Boxes, CalendarDays, ChevronLeft, ChevronRight,
@@ -42,8 +41,8 @@ const labelForSlug: Record<string, string> = {
 };
 
 export default function DashboardShell({ role, children }: { role: DemoRole; children: React.ReactNode }) {
-  const pathname = usePathname();
-  const router = useRouter();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [session, setSession] = useState<DemoSession | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -59,13 +58,13 @@ export default function DashboardShell({ role, children }: { role: DemoRole; chi
       const jewellerIsActive = active?.role !== "jeweller" || getJewellers().some((item) => item.id === active.id && item.status === "active");
       if (!active || active.role !== role || !jewellerIsActive) {
         signOutOfDemo();
-        router.replace("/");
+        navigate("/", { replace: true });
         return;
       }
       setSession(active);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [role, router]);
+  }, [role, navigate]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -84,7 +83,7 @@ export default function DashboardShell({ role, children }: { role: DemoRole; chi
   }, [mobileOpen]);
 
   const title = useMemo(() => pageTitle, [pageTitle]);
-  const logout = () => { signOutOfDemo(); router.replace("/"); };
+  const logout = () => { signOutOfDemo(); navigate("/", { replace: true }); };
   const compactSidebar = collapsed && !mobileOpen;
   const sidebarWidth = collapsed ? "lg:w-[84px]" : "lg:w-[264px]";
 
@@ -96,9 +95,9 @@ export default function DashboardShell({ role, children }: { role: DemoRole; chi
       {mobileOpen && <button aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-black/40 lg:hidden" />}
       <aside id="dashboard-navigation" className={`fixed inset-y-0 left-0 z-50 flex max-w-[calc(100vw-2rem)] flex-col border-r border-[#294239] bg-[#142a22] text-white transition-all duration-200 ${sidebarWidth} ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${collapsed ? "w-[264px] lg:w-[84px]" : "w-[264px]"}`}>
         <div className={`flex h-[76px] shrink-0 items-center border-b border-white/10 ${role === "admin" ? "bg-[#174c43]" : ""} ${compactSidebar ? "flex-col justify-center gap-1 px-2" : "justify-between gap-2 px-5"}`}>
-          <Link href={prefix} aria-label={role === "admin" ? "Sonasathi admin dashboard" : "Sonasathi jeweller dashboard"} onClick={() => setMobileOpen(false)} className="min-w-0">
+          <Link to={prefix} aria-label={role === "admin" ? "Sonasathi admin dashboard" : "Sonasathi jeweller dashboard"} onClick={() => setMobileOpen(false)} className="min-w-0">
             {role === "admin" ? (
-              <Image src="/brand/sonasathi-logo.png" alt="Sonasathi" width={183} height={74} priority className={compactSidebar ? "h-auto w-11 rounded-sm" : "h-auto w-[164px] max-w-full rounded-sm"} />
+              <img src="/brand/sonasathi-logo.png" alt="Sonasathi" width={183} height={74} fetchPriority="high" className={compactSidebar ? "h-auto w-11 rounded-sm" : "h-auto w-[164px] max-w-full rounded-sm"} />
             ) : compactSidebar ? <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#d6b46b] font-bold text-[#17271f]">S</span> : <><span className="block text-sm font-bold tracking-[0.14em] text-[#e1c477]">SONASATHI</span><span className="mt-1 block text-[10px] uppercase tracking-[0.18em] text-white/55">Jeweller panel</span></>}
           </Link>
           <button onClick={() => setMobileOpen(false)} aria-label="Close menu" className="rounded p-2 text-white/70 hover:bg-white/10 lg:hidden"><X size={18} /></button>
@@ -108,7 +107,7 @@ export default function DashboardShell({ role, children }: { role: DemoRole; chi
           {nav.map(({ label, slug, icon: Icon }) => {
             const href = slug ? `${prefix}/${slug}` : prefix;
             const active = slug ? currentSlug === slug : !currentSlug;
-            return <Link key={slug} href={href} title={collapsed ? label : undefined} onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] transition ${active ? "bg-[#34473d] font-semibold text-white shadow-inner" : "text-white/72 hover:bg-white/8 hover:text-white"}`}>
+            return <Link key={slug} to={href} title={collapsed ? label : undefined} onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] transition ${active ? "bg-[#34473d] font-semibold text-white shadow-inner" : "text-white/72 hover:bg-white/8 hover:text-white"}`}>
               <Icon size={17} strokeWidth={1.8} className="shrink-0" />{!compactSidebar && <span>{label}</span>}
             </Link>;
           })}

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { Gem } from "lucide-react";
 import { getJewelleryImageUrl, listJewelleryImages } from "../../services/imageStorageService";
 
@@ -22,5 +21,5 @@ export default function ProductThumbnail({ productId, jewellerId }: { productId:
     }, 0);
     return () => { active = false; window.clearTimeout(timer); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [productId, jewellerId]);
-  return url ? <Image src={url} alt="" width={40} height={40} unoptimized className="h-10 w-10 rounded-md object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-md bg-[#f5f0e3] text-[#a78a4e]"><Gem size={17} /></span>;
+  return url ? <img src={url} alt="" width={40} height={40} className="h-10 w-10 rounded-md object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-md bg-[#f5f0e3] text-[#a78a4e]"><Gem size={17} /></span>;
 }

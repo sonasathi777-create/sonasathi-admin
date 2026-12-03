@@ -19,7 +19,7 @@ test.afterAll(async () => {
     backend.send('shutdown');
   });
 });
-test('Next proxy forwards login cookies and management writes to Express', async ({ page }) => {
+test('API proxy forwards login cookies and management writes to Express', async ({ page }) => {
   await page.goto('/manage');
   await page.getByLabel('Email', { exact: true }).fill('admin@example.test');
   await page.getByLabel('Password', { exact: true }).fill('BrowserTest123!');
