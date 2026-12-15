@@ -70,13 +70,13 @@ export default function ImageGallery({ productId, jewellerId, onChange, onReplac
           <article key={item.id} className="space-y-2 rounded border border-gray-200 p-2">
             <img src={item.url} alt={item.name} width={480} height={480} className="aspect-square w-full rounded object-cover" />
             <p className="truncate text-xs">{item.name}{item.isPrimary ? " · Primary" : ""}</p>
-            <div className="flex flex-wrap gap-2 text-xs">
+            {!item.id.startsWith('shared-demo:') && <div className="flex flex-wrap gap-2 text-xs">
               {!item.isPrimary && <button type="button" onClick={() => void commit(items, item.id)}>Set primary</button>}
               {onReplace && <button type="button" onClick={() => onReplace(item.id)}>Replace</button>}
               <button type="button" disabled={index === 0} onClick={() => { const next = [...items]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; void commit(next, items.find((entry) => entry.isPrimary)?.id ?? item.id); }}>Move up</button>
               <button type="button" disabled={index === items.length - 1} onClick={() => { const next = [...items]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; void commit(next, items.find((entry) => entry.isPrimary)?.id ?? item.id); }}>Move down</button>
               <button type="button" onClick={() => void remove(item)}>Remove</button>
-            </div>
+            </div>}
           </article>
         ))}
       </div>

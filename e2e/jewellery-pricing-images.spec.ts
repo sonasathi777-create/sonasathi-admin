@@ -12,7 +12,7 @@ async function addProductWithImage(page: Page, productName: string) {
   await page.getByRole("button", { name: "Add product" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Jewellery name").fill(productName);
-  await dialog.getByRole("combobox").nth(0).selectOption({ label: "Necklaces" });
+  await dialog.getByRole("combobox", { name: /^Category/ }).selectOption({ label: "Necklaces" });
   await dialog.getByLabel("Gold net weight (g)").fill("5.25");
   await dialog.getByLabel("Actual price (₹)").fill("45000");
   await page.getByRole("button", { name: "Save product to add photos" }).click();
@@ -71,7 +71,7 @@ test("published product detail displays transparent price breakdown", async ({ p
   await page.getByRole("button", { name: "Add product" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Jewellery name").fill("E2E Published Pricing Ring");
-  await dialog.getByRole("combobox").nth(0).selectOption({ label: "Rings" });
+  await dialog.getByRole("combobox", { name: /^Category/ }).selectOption({ label: "Rings" });
   await expect(dialog.getByRole("combobox", { name: "Ring size", exact: true })).toBeVisible();
   await dialog.getByRole("combobox", { name: "Ring size", exact: true }).selectOption({ label: "6" });
   await dialog.getByLabel("Status").selectOption("published");
@@ -102,7 +102,7 @@ test("Jeweller can set separate prices for each purity from the dropdown", async
   await page.goto("/jeweller/dashboard/gold-rates");
   const purity = page.getByLabel("Metal purity");
   const rate = page.getByLabel("Your price per gram (₹)");
-  await expect(purity.locator("option")).toHaveCount(6);
+  await expect(purity.locator("option")).toHaveCount(7);
   await purity.selectOption("18K");
   await rate.fill("8123.45");
   await page.getByRole("button", { name: "Save rate" }).click();

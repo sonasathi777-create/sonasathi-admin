@@ -1,4 +1,5 @@
-"use client";
+import { demoDashboard } from '../../src/services/dashboardMode';
+import StorefrontRedirect from '../../src/components/StorefrontRedirect';
 
 import { useState } from "react";
 import { CalendarDays, CheckCircle2 } from "lucide-react";
@@ -9,7 +10,7 @@ import { ActionButton, type FormField, Modal, type FormValues } from "../../src/
 
 const id = () => `visit-${crypto.randomUUID()}`;
 
-export default function VisitRequestPage() {
+function DemoVisitRequestPage() {
   const { data, error, reload } = useDashboardData();
   const [submitted, setSubmitted] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -40,3 +41,5 @@ export default function VisitRequestPage() {
     {adding && <Modal title="Request a store visit" fields={fields} initial={{ customerName: "", mobile: "", email: "", jewellerId: activeJewellerId, productId: products[0]?.id ?? "", date: new Date().toISOString().slice(0, 10), time: "11:00", message: "" }} onClose={() => setAdding(false)} onSave={submit} saveLabel="Send request" />}
   </div></main>;
 }
+
+export default function VisitRequestPage() { return demoDashboard ? <DemoVisitRequestPage /> : <StorefrontRedirect path="/jewellery" />; }

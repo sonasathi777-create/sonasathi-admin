@@ -10,6 +10,7 @@ export function createApi(env = process.env) {
     changeOrigin: true,
   }));
   const rates = async (_req, res, next) => {
+    if (env.NODE_ENV === 'production' || env.VITE_DASHBOARD_DATA_MODE !== 'demo') return res.status(410).json({ error: { message: 'Use the protected backend gold-rate service' } });
     try {
       const response = await GET();
       res.status(response.status).type("json").send(await response.text());

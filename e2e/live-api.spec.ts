@@ -25,6 +25,7 @@ test('API proxy forwards login cookies and management writes to Express', async 
   await page.getByLabel('Password', { exact: true }).fill('BrowserTest123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Create a jeweller account' })).toBeVisible();
+  expect((await page.request.post('/api/v1/manage/categories', { headers: { Origin: 'http://127.0.0.1:3010' }, data: { name: 'Rings', active: true } })).ok()).toBeTruthy();
   await page.getByLabel('Jeweller name', { exact: true }).fill('Test Jeweller');
   await page.getByLabel('Jeweller email', { exact: true }).fill('jeweller@example.test');
   await page.getByLabel('Initial password').fill('BrowserTest123!');

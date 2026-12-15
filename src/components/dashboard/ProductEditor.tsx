@@ -1,4 +1,6 @@
-"use client";
+import { demoDashboard } from '../../services/dashboardMode';
+import { getDashboardData } from '../../services/dashboardDataService';
+
 
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
@@ -11,7 +13,7 @@ import { getProductCategoryFields, type CategoryField } from "../../utils/produc
 
 const newProductId = () => `product-${crypto.randomUUID()}`;
 const blankProduct = (jewellerId: string): Product => ({
-  id: newProductId(), jewellerId, name: "", category: "", purity: "22K", weight: 0, netGoldWeight: 0, actualPrice: 0,
+  id: newProductId(), jewellerId, name: "", category: "", purity: "22K", metal: "Gold", weight: 0, netGoldWeight: 0, actualPrice: 0,
   offerAmount: 0, fixedDiscount: 0, grossWeight: undefined, huid: "", huid2: "", stoneName: "", stoneDetails: "", stoneCharges: 0, productAttributes: {},
   makingChargePercentage: 15, makingChargeDiscountPercentage: 0, breakdownDiscount: 0, gstPercentage: 3, pricingMode: "manual",
   status: "draft", description: "", createdAt: new Date().toISOString(),
@@ -19,7 +21,7 @@ const blankProduct = (jewellerId: string): Product => ({
 
 export default function ProductEditor({ product, jewellers, categories, gold, overrides, fixedJewellerId, onSave, onClose }: {
   product: Product | null; jewellers: Jeweller[]; categories: Category[]; gold: GoldData; overrides: GoldOverride[];
-  fixedJewellerId?: string; onSave: (product: Product) => Promise<void> | void; onClose: () => void;
+  fixedJewellerId?: string; onSave: (product: Product) => Promise<Product | void> | void; onClose: () => void;
 }) {
   const [draft, setDraft] = useState<Product>(() => product ? { ...product } : blankProduct(fixedJewellerId ?? jewellers[0]?.id ?? ""));
   const [busy, setBusy] = useState(false);
@@ -31,16 +33,17 @@ export default function ProductEditor({ product, jewellers, categories, gold, ov
   const categoryFields = getProductCategoryFields(draft.category);
   const appliedRate = getAppliedGoldRate(gold, overrides, draft.jewellerId, draft.purity);
   const price = calculatePriceBreakdown(draft, appliedRate);
+  const stores = demoDashboard ? [] : (getDashboardData().shops || []).filter(s => s.jewellerId === draft.jewellerId);
   const inputClass = "mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#a98b52] focus:ring-2 focus:ring-[#d6b46b]/20";
 
   function update<K extends keyof Product>(key: K, value: Product[K]) {
-    setDraft((current) => ({ ...current, [key]: value }));
+    setDraft((current) => ({ ...current, priceSnapshot: undefined, [key]: value }));
   }
   function updateNumber(key: keyof Product, raw: string) {
     const value = raw === "" ? 0 : Number(raw);
-    if (key === "weight") setDraft((current) => ({ ...current, weight: value, netGoldWeight: value }));
-    else if (key === "netGoldWeight") setDraft((current) => ({ ...current, netGoldWeight: value, weight: value }));
-    else setDraft((current) => ({ ...current, [key]: value }));
+    if (key === "weight") setDraft((current) => ({ ...current, priceSnapshot: undefined, weight: value, netGoldWeight: value }));
+    else if (key === "netGoldWeight") setDraft((current) => ({ ...current, priceSnapshot: undefined, netGoldWeight: value, weight: value }));
+    else setDraft((current) => ({ ...current, priceSnapshot: undefined, [key]: value }));
   }
   function updateCategoryAttribute(key: string, raw: string, type: CategoryField["type"]) {
     const value = type === "number" && raw !== "" ? Number(raw) : raw;
@@ -73,8 +76,8 @@ export default function ProductEditor({ product, jewellers, categories, gold, ov
         gstPercentage: Number(draft.gstPercentage ?? 3), actualPrice: price.actualPrice, goldRateSource: appliedRate.source,
         goldRateTimestamp: appliedRate.sourceTimestamp,
       };
-      await onSave(next);
-      setDraft(next);
+      const saved = await onSave(next);
+      setDraft(saved || next);
       setSavedNotice(product ? "Product details saved. The displayed breakdown will follow current rates." : "Product saved. Add photos below; changes are kept in this browser.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Product could not be saved."); }
     finally { setBusy(false); }
@@ -90,8 +93,9 @@ export default function ProductEditor({ product, jewellers, categories, gold, ov
       <div className="grid gap-5 p-4 sm:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.9fr)]">
         <div className="space-y-5">
           <section className="rounded-xl border border-[#e8e4da] bg-white p-4"><h3 className="font-semibold">Basic information</h3><div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {fixedJewellerId ? <div className="text-xs font-semibold text-slate-600">Jeweller<input readOnly value={jewellers.find((item) => item.id === draft.jewellerId)?.shop.shopName ?? "Your shop"} className={`${inputClass} bg-gray-50`} /></div> : <label className="block text-xs font-semibold text-slate-600">Jeweller<select value={draft.jewellerId} onChange={(event) => update("jewellerId", event.target.value)} className={inputClass}>{jewellers.map((item) => <option key={item.id} value={item.id}>{item.shop.shopName}</option>)}</select></label>}
-            {fieldControl({ label: "Jewellery name", field: "name", required: true })}
+            {fixedJewellerId ? <div className="text-xs font-semibold text-slate-600">Jeweller<input readOnly value={jewellers.find((item) => item.id === draft.jewellerId)?.shop.shopName ?? "Your shop"} className={`${inputClass} bg-gray-50`} /></div> : <label className="block text-xs font-semibold text-slate-600">Jeweller<select value={draft.jewellerId} onChange={(event) => { update("jewellerId", event.target.value); update("shopId", undefined); }} className={inputClass}>{jewellers.map((item) => <option key={item.id} value={item.id}>{item.shop.shopName}</option>)}</select></label>}
+            {!demoDashboard && <label className="block text-xs font-semibold text-slate-600">Store<select required={stores.length > 1} value={draft.shopId || ''} onChange={e => update('shopId', e.target.value || undefined)} className={inputClass}><option value="">{stores.length === 1 ? stores[0].shopName : 'Choose store'}</option>{stores.map(s => <option key={s.id} value={s.id}>{s.shopName} ? {s.city}</option>)}</select></label>}
+            {fieldControl({ label: "Jewellery name", field: "name", required: true })}<label className="block text-xs font-semibold text-slate-600">Metal<select value={draft.metal || "Gold"} onChange={event => { update("metal", event.target.value); update("purity", event.target.value === "Silver" ? "999" : "22K"); }} className={inputClass}><option>Gold</option><option>Silver</option></select></label>
             <label className="block text-xs font-semibold text-slate-600">Category<select required value={draft.category} onChange={(event) => update("category", event.target.value)} className={inputClass}><option value="">Choose category</option>{selectedCategories.map((item) => <option key={item.id} value={item.name}>{item.name}{!item.active ? " (inactive)" : ""}</option>)}</select></label>
             <label className="block text-xs font-semibold text-slate-600">Status<select value={draft.status} onChange={(event) => update("status", event.target.value as Product["status"])} className={inputClass}><option value="draft">Draft</option><option value="published">Published</option><option value="unpublished">Unpublished</option></select></label>
             <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">Description<textarea rows={3} value={draft.description} onChange={(event) => update("description", event.target.value)} className={inputClass} /></label>
@@ -99,7 +103,7 @@ export default function ProductEditor({ product, jewellers, categories, gold, ov
           {categoryFields.length > 0 && <section className="rounded-xl border border-[#e8e4da] bg-white p-4"><h3 className="font-semibold">{draft.category} details</h3><p className="mt-1 text-xs text-slate-500">These fields are shown for this jewellery category.</p><div className="mt-4 grid gap-4 sm:grid-cols-2">{categoryFields.map(categoryFieldControl)}</div></section>}
           <section className="rounded-xl border border-[#e8e4da] bg-white p-4"><h3 className="font-semibold">Jewellery specifications</h3><div className="mt-4 grid gap-4 sm:grid-cols-2">
             {fieldControl({ label: "HUID", field: "huid" })}{fieldControl({ label: "HUID 2 (optional)", field: "huid2" })}
-            <label className="block text-xs font-semibold text-slate-600">Gold purity<select value={draft.purity} onChange={(event) => update("purity", event.target.value)} className={inputClass}>{SUPPORTED_GOLD_PURITIES.map((purity) => <option key={purity}>{purity}</option>)}</select></label>
+            <label className="block text-xs font-semibold text-slate-600">Gold purity<select value={draft.purity} onChange={(event) => update("purity", event.target.value)} className={inputClass}>{(draft.metal === "Silver" ? ["999","925"] : SUPPORTED_GOLD_PURITIES).map((purity) => <option key={purity}>{purity}</option>)}</select></label>
             {fieldControl({ label: "Gold net weight (g)", field: "netGoldWeight", type: "number", step: "0.001", required: true })}
             {fieldControl({ label: "Gross weight (g) (optional)", field: "grossWeight", type: "number", step: "0.001" })}
             {fieldControl({ label: "Stone name", field: "stoneName" })}{fieldControl({ label: "Stone charges (₹)", field: "stoneCharges", type: "number", step: "0.01" })}

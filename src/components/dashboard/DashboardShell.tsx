@@ -4,13 +4,17 @@ import { Link } from "react-router-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Activity, Bell, Boxes, CalendarDays, ChevronLeft, ChevronRight,
+  Activity, Boxes, CalendarDays, ChevronLeft, ChevronRight,
   CircleDollarSign, Gem, LayoutDashboard, LogOut, Menu, Settings, Store, Tags,
   UsersRound, X,
 } from "lucide-react";
 import { getDemoSession, signOutOfDemo, type DemoRole, type DemoSession } from "../../services/demoSession";
 import { getJewellers } from "../../services/dashboardDataService";
+import NotificationMenu from './NotificationMenu';
 import GoldRateScheduler from "./GoldRateScheduler";
+import { demoDashboard } from '../../services/dashboardMode';
+import { loadDashboardData } from '../../services/dashboardDataService';
+import { api } from '../../services/api';
 
 const adminNav = [
   { label: "Overview", slug: "", icon: LayoutDashboard },
@@ -20,6 +24,7 @@ const adminNav = [
   { label: "Product Images", slug: "images", icon: Boxes },
   { label: "Store Visits", slug: "store-visits", icon: CalendarDays },
   { label: "Categories", slug: "categories", icon: Tags },
+  { label: "States & Cities", slug: "locations", icon: Store },
   { label: "Gold Rates", slug: "gold-rates", icon: CircleDollarSign },
   { label: "Visiting Hours", slug: "visiting-hours", icon: Activity },
   { label: "Settings", slug: "settings", icon: Settings },
@@ -36,7 +41,7 @@ const jewellerNav = [
 ];
 
 const labelForSlug: Record<string, string> = {
-  accounts: "Jeweller Accounts", "shop-profiles": "Shop Profiles", products: "Jewellery Products", images: "Product Images",
+  locations: "States & Cities", accounts: "Jeweller Accounts", "shop-profiles": "Shop Profiles", products: "Jewellery Products", images: "Product Images",
   "store-visits": "Store Visits & Queries", categories: "Categories", "gold-rates": "Gold Rates", "visiting-hours": "Visiting Hours", profile: "Shop Profile", settings: "Settings",
 };
 
@@ -46,14 +51,19 @@ export default function DashboardShell({ role, children }: { role: DemoRole; chi
   const [session, setSession] = useState<DemoSession | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [noticeCount] = useState(3);
   const nav = role === "admin" ? adminNav : jewellerNav;
   const prefix = role === "admin" ? "/admin/dashboard" : "/jeweller/dashboard";
   const currentSlug = pathname.startsWith(prefix) ? pathname.slice(prefix.length).replace(/^\//, "").split("/")[0] : "";
   const pageTitle = currentSlug ? labelForSlug[currentSlug] ?? "Overview" : "Dashboard Overview";
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    let activeEffect = true;
+    const timer = window.setTimeout(async () => {
+      if (!demoDashboard) {
+        try { await api('/auth/me'); await loadDashboardData(); }
+        catch { if (activeEffect) navigate('/', { replace: true }); return; }
+      }
+      if (!activeEffect) return;
       const active = getDemoSession();
       const jewellerIsActive = active?.role !== "jeweller" || getJewellers().some((item) => item.id === active.id && item.status === "active");
       if (!active || active.role !== role || !jewellerIsActive) {
@@ -63,7 +73,7 @@ export default function DashboardShell({ role, children }: { role: DemoRole; chi
       }
       setSession(active);
     }, 0);
-    return () => window.clearTimeout(timer);
+    return () => { activeEffect = false; window.clearTimeout(timer); };
   }, [role, navigate]);
 
   useEffect(() => {
@@ -83,7 +93,7 @@ export default function DashboardShell({ role, children }: { role: DemoRole; chi
   }, [mobileOpen]);
 
   const title = useMemo(() => pageTitle, [pageTitle]);
-  const logout = () => { signOutOfDemo(); navigate("/", { replace: true }); };
+  const logout = () => { void signOutOfDemo().then(() => navigate('/', { replace: true })); };
   const compactSidebar = collapsed && !mobileOpen;
   const sidebarWidth = collapsed ? "lg:w-[84px]" : "lg:w-[264px]";
 
@@ -91,7 +101,7 @@ export default function DashboardShell({ role, children }: { role: DemoRole; chi
 
   return (
     <div className="min-h-screen bg-[#f6f4ee] text-[#26312b]">
-      <GoldRateScheduler role={role} />
+      {demoDashboard && <GoldRateScheduler role={role} />}
       {mobileOpen && <button aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-black/40 lg:hidden" />}
       <aside id="dashboard-navigation" className={`fixed inset-y-0 left-0 z-50 flex max-w-[calc(100vw-2rem)] flex-col border-r border-[#294239] bg-[#142a22] text-white transition-all duration-200 ${sidebarWidth} ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${collapsed ? "w-[264px] lg:w-[84px]" : "w-[264px]"}`}>
         <div className={`flex h-[76px] shrink-0 items-center border-b border-white/10 ${role === "admin" ? "bg-[#174c43]" : ""} ${compactSidebar ? "flex-col justify-center gap-1 px-2" : "justify-between gap-2 px-5"}`}>
@@ -124,7 +134,7 @@ export default function DashboardShell({ role, children }: { role: DemoRole; chi
             <div className="min-w-0"><p className="truncate text-sm font-semibold text-[#26312b]">{title}</p><p className="mt-0.5 truncate text-xs text-slate-500">{role === "admin" ? "Welcome, Super Admin" : `Welcome, ${session.name}`}</p></div>
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-5">
-            <button aria-label={`${noticeCount} notifications`} className="relative rounded-full p-2 text-slate-500 hover:bg-gray-100"><Bell size={18} /><span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#c49d4b]" /></button>
+            <NotificationMenu />
             <div className="hidden h-8 w-px bg-gray-200 sm:block" />
             <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-full bg-[#e9dfc9] text-sm font-semibold text-[#66512e]">{(session.name[0] ?? "S").toUpperCase()}</span><span className="hidden text-xs sm:block"><span className="block font-semibold text-slate-800">{session.name}</span><span className="text-slate-500">{role === "admin" ? "Administrator" : "Jeweller"}</span></span></div>
             <button onClick={logout} className="hidden items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900 md:flex"><LogOut size={15} />Logout</button>

@@ -1,12 +1,33 @@
-export type ApiUser = { id: string; name: string; email: string; role: 'admin' | 'jeweller' | 'customer'; status: 'active' | 'inactive' };
+export type ApiUser = { id: string; name: string; email: string; role: 'admin' | 'jeweller' | 'customer'; status: 'active' | 'inactive'; provisioningStatus?: 'pending' | 'ready' | 'failed' };
 export type ApiResponse<T> = { data: T; pagination?: { page: number; limit: number; total: number } };
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 export async function api<T>(path: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
-  const response = await fetch(`/api/v1${path}`, { ...options, credentials: 'include', cache: 'no-store', headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
+  const token = await sessionToken();
+  const headers = new Headers(options.headers);
+  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const timeout = AbortSignal.timeout(20000);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || '/api/v1'}${path}`, { ...options, signal, credentials: 'include', cache: 'no-store', headers });
   if (response.status === 204) return { data: undefined as T };
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new ApiError(body?.error?.message || `API request failed (${response.status})`, response.status);
   return body;
 }
+export async function upload<T>(path: string, body: FormData, onProgress?: (percent: number) => void): Promise<ApiResponse<T>> {
+  const token = await sessionToken();
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', `${import.meta.env.VITE_API_BASE_URL || '/api/v1'}${path}`);
+    request.withCredentials = true; request.timeout = 60000;
+    if (token) request.setRequestHeader('Authorization', `Bearer ${token}`);
+    request.upload.onprogress = event => { if (event.lengthComputable) onProgress?.(Math.round(event.loaded * 100 / event.total)); };
+    request.onerror = () => reject(new ApiError('Image upload connection failed', 0));
+    request.ontimeout = () => reject(new ApiError('Image upload timed out; check media status before retrying', 0));
+    request.onload = () => { try { const result = JSON.parse(request.responseText); if (request.status >= 200 && request.status < 300) resolve(result); else reject(new ApiError(result?.error?.message || 'Upload failed', request.status)); } catch { reject(new ApiError('Invalid upload response', request.status)); } };
+    request.send(body);
+  });
+}
+import { sessionToken } from './auth';

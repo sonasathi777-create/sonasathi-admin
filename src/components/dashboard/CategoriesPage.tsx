@@ -15,19 +15,19 @@ export default function CategoriesPage() {
   const [editing, setEditing] = useState<Category | null | false>(false);
   const [toast, setToast] = useState("");
   const rows = useMemo(() => (data?.categories ?? []).filter((item) => `${item.name} ${item.description}`.toLowerCase().includes(query.toLowerCase())), [data, query]);
-  function save(values: FormValues) {
+  async function save(values: FormValues) {
     if (!data) return;
     const current = editing || null;
     const name = String(values.name).trim();
     if (data.categories.some((category) => category.name.toLowerCase() === name.toLowerCase() && category.id !== current?.id)) throw new Error("A category with that name already exists.");
-    saveCategory({ id: current?.id ?? id(), name, description: String(values.description ?? ""), active: String(values.active) !== "false" });
+    await saveCategory({ id: current?.id ?? id(), name, description: String(values.description ?? ""), active: String(values.active) !== "false" });
     setEditing(false); reload(); setToast("Category saved.");
   }
-  function remove(category: Category) {
+  async function remove(category: Category) {
     if (!window.confirm(`Delete the “${category.name}” category? Existing listings will keep their current category label.`)) return;
-    deleteCategory(category.id); reload(); setToast("Category deleted.");
+    await deleteCategory(category.id); reload(); setToast("Category deleted.");
   }
-  function toggle(category: Category) { saveCategory({ ...category, active: !category.active }); reload(); }
+  async function toggle(category: Category) { await saveCategory({ ...category, active: !category.active }); reload(); }
   if (error) return <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">{error}</p>;
   if (!data) return <p className="rounded-lg bg-white p-5 text-sm text-slate-500">Loading categories…</p>;
   return <div className="space-y-5">

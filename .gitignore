@@ -45,3 +45,8 @@ next-env.d.ts
 
 /dist/
 .env.local
+
+# Keep private environment files out of future additions.
+.env
+.env.*
+!.env.example

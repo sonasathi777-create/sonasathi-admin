@@ -1,5 +1,7 @@
 "use client";
 
+import LocationsPage from './LocationsPage';
+
 import AccountsPage from "./AccountsPage";
 import CategoriesPage from "./CategoriesPage";
 import GoldRatesPage from "./GoldRatesPage";
@@ -11,6 +13,7 @@ import StoreVisitsPage from "./StoreVisitsPage";
 import VisitingHoursPage from "./VisitingHoursPage";
 
 export default function ManagementPage({ section, role }: { section: string; role: "admin" | "jeweller" }) {
+  if (section === "locations" && role === "admin") return <LocationsPage />;
   if (section === "accounts" && role === "admin") return <AccountsPage />;
   if (section === "shop-profiles" && role === "admin") return <ShopProfilesPage role="admin" />;
   if (section === "profile" && role === "jeweller") return <ShopProfilesPage role="jeweller" />;

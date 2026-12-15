@@ -1,4 +1,5 @@
-"use client";
+import { demoDashboard } from '../../services/dashboardMode';
+import { getJewellers } from '../../services/dashboardDataService';
 
 import { useState } from "react";
 import ImageUploader from "./ImageUploader";
@@ -13,6 +14,7 @@ const demoJewellers = [
 type Props = { initialJewellerId?: string; allowJewellerSelection?: boolean; initialProductId?: string; productOptions?: Product[] };
 
 export default function JewelleryImageManager({ initialJewellerId = demoJewellers[0].id, allowJewellerSelection = true, initialProductId = "product-001", productOptions }: Props) {
+  const jewellers = demoDashboard ? demoJewellers : getJewellers().map(owner => ({id:owner.id,name:owner.shop.shopName || owner.name}));
   const [jewellerId, setJewellerId] = useState(initialJewellerId);
   const [productId, setProductId] = useState(initialProductId);
   const [galleryVersion, setGalleryVersion] = useState(0);
@@ -25,7 +27,7 @@ export default function JewelleryImageManager({ initialJewellerId = demoJeweller
         <p className="text-sm font-medium uppercase tracking-[0.18em] text-amber-700">Sonasathi · Local demo</p>
         <h1 className="text-3xl font-semibold tracking-tight text-gray-950">Jewellery images</h1>
         <p className="max-w-2xl text-sm leading-6 text-gray-600">
-          Add and organize listing photos. Images are saved in this browser profile and are not shared with other devices or the storefront.
+          Add and organize listing photos. Photos are linked to the selected jeweller and product.
         </p>
       </header>
 
@@ -37,7 +39,7 @@ export default function JewelleryImageManager({ initialJewellerId = demoJeweller
             value={jewellerId}
           onChange={(event) => { const nextJeweller = event.target.value; setJewellerId(nextJeweller); const firstProduct = productOptions?.find((product) => product.jewellerId === nextJeweller); setProductId(firstProduct?.id ?? ""); }}
           >
-            {demoJewellers.map((jeweller) => <option key={jeweller.id} value={jeweller.id}>{jeweller.name}</option>)}
+            {jewellers.map((jeweller) => <option key={jeweller.id} value={jeweller.id}>{jeweller.name}</option>)}
           </select>
         </label>}
         <label className="space-y-2 text-sm font-medium text-gray-800">
