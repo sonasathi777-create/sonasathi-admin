@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode legacy",
     "dev:clerk": "vite --mode clerk --port 3000 --strictPort",
     "build": "tsc --noEmit && vite build",
     "start": "node server/index.mjs",

@@ -1,4 +1,5 @@
-export const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || '';
+// Pause Clerk for npm run dev. Run npm run dev:clerk with the Clerk API to restore staff sign-in through Clerk.
+export const clerkPublishableKey = import.meta.env.MODE === 'legacy' ? '' : import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || '';
 export const clerkEnabled = Boolean(clerkPublishableKey);
 let provider: (() => Promise<string | null>) | null = null;
 let logout: (() => Promise<void>) | null = null;
