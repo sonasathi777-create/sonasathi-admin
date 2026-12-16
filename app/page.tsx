@@ -107,7 +107,7 @@ export default function Home() {
               </div>
               <p className="text-center text-[11px] leading-5 text-gray-500">Demo sign-in only. This local browser flow is not production authentication.</p>
               </>}
-              {!demoDashboard && <p className="text-center text-[11px] leading-5 text-gray-500">Sign in with your backend account. Clerk credentials apply after Clerk is configured.</p>}
+              {!demoDashboard && <p className="text-center text-[11px] leading-5 text-gray-500">Use the email address and password for your administrator account.</p>}
             </form>}
           </div>
         </section>
