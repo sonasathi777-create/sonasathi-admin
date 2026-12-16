@@ -6,6 +6,8 @@ See [current setup and commands](../docs/OPERATIONS.md) and [verification / rema
 
 ## Live Express/MongoDB management
 
+On Vercel, deploy from the admin repository root so Vercel reads `vercel.json`. Keep `VITE_API_BASE_URL=/api/v1`. The API rewrite precedes the React Router fallback. Include `https://sonasathi-admin.vercel.app` in the backend's `ALLOWED_ORIGINS` for browser writes. After deployment, verify that `/api/v1/ready` on the admin domain returns JSON and that refreshing `/admin/dashboard` loads the app.
+
 The admin panel proxies /api/v1 to https://sonasathi-backend.vercel.app by default in Vite and the Node server. Password sign-in requires an active MongoDB staff account with a password hash and an API that accepts password sessions. Allow the admin origin on the API. Use npm run dev:clerk with VITE_CLERK_PUBLISHABLE_KEY to restore Clerk. Use npm run dev:legacy for local password development on port 4000. BACKEND_URL overrides the server target.
 
 `/manage` supports creating jewellers, saving shop profiles, creating and publishing products, and updating store visit requests. The original dashboard below remains a local demo; its browser-storage data is separate from MongoDB.
