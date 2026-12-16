@@ -3,7 +3,7 @@ import type { DemoData, Jeweller, ShopProfile, Product, Category, StoreVisit, Vi
 import { api, type ApiUser } from './api';
 import { demoDashboard } from './dashboardMode';
 import { refreshMediaInventory, registerCatalogueImages } from './imageStorageService';
-import { clerkEnabled } from './auth';
+import { usesInvitations } from './auth';
 export type * from './demoDashboardDataService';
 export { listJewelleryImages as getProductImages, saveJewelleryImage as saveProductImage, deleteJewelleryImage as deleteProductImage, updateJewelleryImages as updateProductImages, listJewelleryImages, getJewelleryImageUrl } from './imageStorageService';
 
@@ -83,7 +83,7 @@ export async function saveJeweller(record: Jeweller) {
     return changed(api(`/manage/users/${record.id}`, { method: 'PATCH', body: JSON.stringify({ status: record.status, name: record.name, phone: record.phone }) }));
   }
   return changed((async () => {
-    const created = await api<{ id: string }>('/manage/jewellers', { method: 'POST', body: JSON.stringify({ name: record.name, email: record.email, ...(clerkEnabled ? { phone: record.phone } : { password: record.password }) }) });
+    const created = await api<{ id: string }>('/manage/jewellers', { method: 'POST', body: JSON.stringify({ name: record.name, email: record.email, ...(usesInvitations ? { phone: record.phone } : { password: record.password }) }) });
     if (record.shop.shopName && record.shop.city) await saveShopProfile(created.data.id, record.shop);
     return created;
   })());

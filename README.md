@@ -6,7 +6,7 @@ See [current setup and commands](../docs/OPERATIONS.md) and [verification / rema
 
 ## Live Express/MongoDB management
 
-This app uses Vite, React and React Router. `/manage` connects to Express using the `/api/v1` server proxy in `server/api.mjs`, with HttpOnly session cookies. Copy `.env.example` to `.env.local` without overwriting existing settings and configure `BACKEND_URL`. Follow [backend setup](../backend/README.md) to create the first real administrator. Demo credentials do not grant API access.
+The admin panel proxies /api/v1 to https://sonasathi-backend.vercel.app by default in Vite and the Node server. Password sign-in requires an active MongoDB staff account with a password hash and an API that accepts password sessions. Allow the admin origin on the API. Use npm run dev:clerk with VITE_CLERK_PUBLISHABLE_KEY to restore Clerk. Use npm run dev:legacy for local password development on port 4000. BACKEND_URL overrides the server target.
 
 `/manage` supports creating jewellers, saving shop profiles, creating and publishing products, and updating store visit requests. The original dashboard below remains a local demo; its browser-storage data is separate from MongoDB.
 

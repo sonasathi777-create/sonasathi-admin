@@ -2,12 +2,13 @@ import { demoDashboard } from '../src/services/dashboardMode';
 import { api } from '../src/services/api';
 import { loadDashboardData, currentDashboardUser } from '../src/services/dashboardDataService';
 
-import { useState, type FormEvent } from "react";
+import { lazy, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { DEMO_ACCOUNTS, signInDemoAccount, signInToDemo } from "../src/services/demoSession";
-import StaffSignIn from '../src/components/auth/StaffSignIn';
 import SignInProgress from '../src/components/auth/SignInProgress';
-import { clerkEnabled } from '../src/services/auth';
+import { clerkEnabled, requiresClerk } from '../src/services/auth';
+
+const StaffSignIn = lazy(() => import('../src/components/auth/StaffSignIn'));
 
 export default function Home() {
   const navigate = useNavigate();
@@ -75,7 +76,7 @@ export default function Home() {
               <p className="mt-2 text-sm text-gray-600">Use your authorized account to continue to Sonasathi.</p>
             </div>
 
-            {clerkEnabled ? <StaffSignIn /> : import.meta.env.PROD ? <p role="alert">Account access is not configured. Contact the platform administrator.</p> : <form onSubmit={submit} className="space-y-5 rounded-2xl border border-black/5 bg-white p-6 shadow-[0_18px_50px_-35px_rgba(35,31,26,0.45)] sm:p-8">
+            {clerkEnabled ? <StaffSignIn /> : requiresClerk ? <p role="alert">Staff sign-in requires Clerk. Ask the administrator to configure the Clerk publishable key for this panel.</p> : <form onSubmit={submit} className="space-y-5 rounded-2xl border border-black/5 bg-white p-6 shadow-[0_18px_50px_-35px_rgba(35,31,26,0.45)] sm:p-8">
               <label className="block text-sm font-medium text-gray-800">
                 Email address
                 <input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="mt-2 block w-full rounded-lg border border-gray-300 px-3.5 py-3 font-normal outline-none transition focus:border-[#9a773e] focus:ring-2 focus:ring-[#d8b675]/30" />

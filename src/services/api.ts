@@ -4,6 +4,12 @@ export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 export async function api<T>(path: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
+  if (path === '/auth/login' && import.meta.env.HOSTED_API) {
+    const { data } = await api<{ authProvider: string; adminPasswordEnabled?: boolean }>('/ready');
+    if (data.authProvider !== 'legacy' && !data.adminPasswordEnabled) {
+      throw new Error('Administrator password sign-in is disabled on the connected API.');
+    }
+  }
   const token = await sessionToken();
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');

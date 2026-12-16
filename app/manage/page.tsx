@@ -1,11 +1,13 @@
 import { Navigate } from 'react-router-dom';
 import { demoDashboard } from '../../src/services/dashboardMode';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { lazy, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from "react-router-dom";
 import { api, ApiError, type ApiUser } from '../../src/services/api';
-import { SignIn, SignOutButton } from '@clerk/react';
-import { clerkEnabled } from '../../src/services/auth';
+import { clerkEnabled, requiresClerk, usesInvitations } from '../../src/services/auth';
+
+const SignIn = lazy(() => import('@clerk/react').then(module => ({ default: module.SignIn })));
+const SignOutButton = lazy(() => import('@clerk/react').then(module => ({ default: module.SignOutButton })));
 
 type Product = { id: string; jewellerId: string; name: string; category: string; actualPrice: number; status: string };
 type Visit = { id: string; customerName: string; mobile: string; date: string; time: string; status: string };
@@ -77,11 +79,11 @@ function LegacyManagePage() {
         finally { setBusy(false); }
       }}>Sign out</button>)}</header>
       {message && <p role="status" className="rounded-lg border border-[#d8b675] bg-white p-4">{message}</p>}
-      {!user ? (clerkEnabled ? <SignIn routing="hash" fallbackRedirectUrl="/manage" /> : import.meta.env.PROD ? <p role="alert">Account access is not configured.</p> : <form onSubmit={login} className="max-w-md space-y-4 rounded-xl bg-white p-6 shadow-sm"><label className="block">Email<input name="email" type="email" required autoComplete="username" className={field} /></label><label className="block">Password<input name="password" type="password" required autoComplete="current-password" className={field} /></label><button className={button} disabled={busy}>Sign in</button><p className="text-sm text-gray-500">An administrator creates jeweller accounts. Demo credentials do not grant API access.</p><Link to="/" className="text-sm underline">Open the local demo</Link></form>) : <>
+      {!user ? (clerkEnabled ? <SignIn routing="hash" fallbackRedirectUrl="/manage" /> : requiresClerk ? <p role="alert">Staff sign-in requires Clerk. Ask the administrator to configure the Clerk publishable key for this panel.</p> : <form onSubmit={login} className="max-w-md space-y-4 rounded-xl bg-white p-6 shadow-sm"><label className="block">Email<input name="email" type="email" required autoComplete="username" className={field} /></label><label className="block">Password<input name="password" type="password" required autoComplete="current-password" className={field} /></label><button className={button} disabled={busy}>Sign in</button><p className="text-sm text-gray-500">An administrator creates jeweller accounts. Demo credentials do not grant API access.</p><Link to="/" className="text-sm underline">Open the local demo</Link></form>) : <>
         {user.role === 'admin' && <section className="rounded-xl bg-white p-6 shadow-sm"><h2 className="mb-4 text-xl font-semibold">Create a jeweller account</h2><form className="grid gap-3 sm:grid-cols-4" onSubmit={event => {
           event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
           void run(async () => { await api('/manage/jewellers', { method: 'POST', body: JSON.stringify(Object.fromEntries(data)) }); form.reset(); }, 'Jeweller account created');
-        }}><input className={field} name="name" aria-label="Jeweller name" placeholder="Name" required /><input className={field} name="email" type="email" aria-label="Jeweller email" placeholder="Email" required /><input className={field} name="password" type="password" aria-label="Initial password" placeholder="Initial password" minLength={8} maxLength={128} autoComplete="new-password" required /><button className={button} disabled={busy}>Create account</button></form></section>}
+        }}><input className={field} name="name" aria-label="Jeweller name" placeholder="Name" required /><input className={field} name="email" type="email" aria-label="Jeweller email" placeholder="Email" required />{!usesInvitations && <input className={field} name="password" type="password" aria-label="Initial password" placeholder="Initial password" minLength={8} maxLength={128} autoComplete="new-password" required />}<button className={button} disabled={busy}>Create account</button></form></section>}
         <section className="rounded-xl bg-white p-6 shadow-sm"><h2 className="mb-4 text-xl font-semibold">Shop profile</h2><p className="mb-3 text-sm text-gray-600">An active shop profile is required for published products to appear publicly. Saving replaces the profile fields.</p><form className="grid gap-3 sm:grid-cols-3" onSubmit={event => {
           event.preventDefault(); const data = new FormData(event.currentTarget); const jewellerId = user.role === 'admin' ? data.get('jewellerId') : user.id; data.delete('jewellerId');
           void run(() => api(`/manage/shops/${jewellerId}`, { method: 'PUT', body: JSON.stringify(Object.fromEntries(data)) }), 'Shop profile saved');

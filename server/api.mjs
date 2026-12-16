@@ -2,11 +2,13 @@ import express from "express";
 import { createProxyMiddleware } from "http-proxy-middleware";
 import { GET } from "./gold-rates.mjs";
 
+export const hostedBackend = "https://sonasathi-backend.vercel.app";
+
 export function createApi(env = process.env) {
   const app = express();
   app.use(createProxyMiddleware({
     pathFilter: "/api/v1",
-    target: env.BACKEND_URL || "http://127.0.0.1:4000",
+    target: env.BACKEND_URL || hostedBackend,
     changeOrigin: true,
   }));
   const rates = async (_req, res, next) => {
