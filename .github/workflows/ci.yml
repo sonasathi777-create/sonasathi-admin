@@ -1,0 +1,57 @@
+name: Dashboard validation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run security:scan
+      - run: npm audit --audit-level=moderate
+      - run: npm run build
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      MONGOMS_VERSION: 7.0.24
+      CLERK_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Validate linked repository configuration
+        env:
+          BACKEND_REPOSITORY: ${{ vars.BACKEND_REPOSITORY }}
+          STOREFRONT_REPOSITORY: ${{ vars.STOREFRONT_REPOSITORY }}
+        run: test -n "$BACKEND_REPOSITORY" && test -n "$STOREFRONT_REPOSITORY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: sonasathi-admin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ vars.BACKEND_REPOSITORY }}
+          token: ${{ secrets.CROSS_REPOSITORY_TOKEN || github.token }}
+          path: backend
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ vars.STOREFRONT_REPOSITORY }}
+          token: ${{ secrets.CROSS_REPOSITORY_TOKEN || github.token }}
+          path: frontend
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: sonasathi-admin
+      - run: npx playwright install --with-deps chromium
+        working-directory: sonasathi-admin
+      - run: npm run test:e2e -- --workers=1
+        working-directory: sonasathi-admin
+      - run: npm run test:live -- --workers=1
+        working-directory: sonasathi-admin

@@ -1,6 +1,6 @@
 import type { GoldData, GoldOverride, Product } from "../services/dashboardDataService";
 
-export const SUPPORTED_GOLD_PURITIES = ["9K", "10K", "14K", "18K", "22K", "24K"] as const;
+export const SUPPORTED_GOLD_PURITIES = ["9K", "10K", "14K", "18K", "20K", "22K", "24K"] as const;
 export type SupportedGoldPurity = (typeof SUPPORTED_GOLD_PURITIES)[number];
 
 export type AppliedGoldRate = {

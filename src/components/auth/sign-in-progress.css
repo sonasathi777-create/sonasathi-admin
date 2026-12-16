@@ -1,0 +1,24 @@
+.sign-in-progress {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #efe4d0;
+}
+
+.sign-in-progress::before {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b78a40, #805821);
+  animation: sign-in-slide 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes sign-in-slide {
+  to { transform: translateX(150%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-in-progress::before { animation: none; width: 100%; }
+}

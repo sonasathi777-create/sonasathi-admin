@@ -1,17 +1,37 @@
-"use client";
+import { demoDashboard } from '../src/services/dashboardMode';
+import { api } from '../src/services/api';
+import { loadDashboardData, currentDashboardUser } from '../src/services/dashboardDataService';
 
-import { useState, type FormEvent } from "react";
+import { lazy, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Link } from "react-router-dom";
 import { DEMO_ACCOUNTS, signInDemoAccount, signInToDemo } from "../src/services/demoSession";
+import SignInProgress from '../src/components/auth/SignInProgress';
+import { clerkEnabled, requiresClerk } from '../src/services/auth';
+
+const StaffSignIn = lazy(() => import('../src/components/auth/StaffSignIn'));
 
 export default function Home() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
 
-  function login(accountEmail: string, accountPassword: string) {
+  async function login(accountEmail: string, accountPassword: string) {
+    if (!demoDashboard) {
+      if (pending) return;
+      setPending(true);
+      try {
+        await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: accountEmail, password: accountPassword }) });
+        await loadDashboardData();
+        navigate(`/${currentDashboardUser?.role}/dashboard`);
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'Sign in failed');
+      } finally {
+        setPending(false);
+      }
+      return;
+    }
     const session = signInToDemo(accountEmail, accountPassword);
     if (!session) {
       setError("That email and password do not match a Sonasathi demo account.");
@@ -41,7 +61,7 @@ export default function Home() {
             <h1 className="text-4xl font-semibold leading-tight xl:text-5xl">Every detail of your jewellery business, in one place.</h1>
             <p className="mt-5 max-w-md text-sm leading-7 text-white/65">Sign in to manage your shop and keep your product catalogue up to date.</p>
           </div>
-          <p className="relative text-xs text-white/45">Local demo · Your jewellery images stay in this browser profile.</p>
+          <p className="relative text-xs text-white/45">{demoDashboard ? 'Local demo: data stays in this browser profile.' : 'Secure account access for your jewellery business.'}</p>
         </section>
 
         <section className="flex items-center justify-center px-5 py-12 sm:px-10">
@@ -53,11 +73,10 @@ export default function Home() {
             <div className="mb-8">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#9a773e]">Account access</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight">Sign in</h2>
-              <Link to="/manage" className="mt-3 inline-block font-medium text-[#9a773e] underline">Sign in to the live backend →</Link>
-              <p className="mt-2 text-sm text-gray-600">Use your demo account to continue to Sonasathi.</p>
+              <p className="mt-2 text-sm text-gray-600">Use your authorized account to continue to Sonasathi.</p>
             </div>
 
-            <form onSubmit={submit} className="space-y-5 rounded-2xl border border-black/5 bg-white p-6 shadow-[0_18px_50px_-35px_rgba(35,31,26,0.45)] sm:p-8">
+            {clerkEnabled ? <StaffSignIn /> : requiresClerk ? <p role="alert">Staff sign-in requires Clerk. Ask the administrator to configure the Clerk publishable key for this panel.</p> : <form onSubmit={submit} className="space-y-5 rounded-2xl border border-black/5 bg-white p-6 shadow-[0_18px_50px_-35px_rgba(35,31,26,0.45)] sm:p-8">
               <label className="block text-sm font-medium text-gray-800">
                 Email address
                 <input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="mt-2 block w-full rounded-lg border border-gray-300 px-3.5 py-3 font-normal outline-none transition focus:border-[#9a773e] focus:ring-2 focus:ring-[#d8b675]/30" />
@@ -67,13 +86,19 @@ export default function Home() {
                 <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" className="mt-2 block w-full rounded-lg border border-gray-300 px-3.5 py-3 font-normal outline-none transition focus:border-[#9a773e] focus:ring-2 focus:ring-[#d8b675]/30" />
               </label>
               {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-              <button className="w-full rounded-lg bg-[#201b16] px-4 py-3 font-medium text-white transition hover:bg-[#393026]">Sign in</button>
+              <div className="relative">
+                <button disabled={pending} className="w-full rounded-lg bg-[#201b16] px-4 py-3 font-medium text-white transition hover:bg-[#393026] disabled:cursor-wait">
+                  {pending ? 'Signing in…' : 'Sign in'}
+                </button>
+                {pending && <div className="absolute inset-x-0 top-full mt-2"><SignInProgress /></div>}
+              </div>
 
+              {demoDashboard && <>
               <div className="flex items-center gap-3 py-1 text-[11px] uppercase tracking-[0.16em] text-gray-400">
                 <span className="h-px flex-1 bg-gray-200" />quick demo access<span className="h-px flex-1 bg-gray-200" />
               </div>
               <div className="grid gap-2">
-                {DEMO_ACCOUNTS.map((account) => (
+                {(demoDashboard ? DEMO_ACCOUNTS : []).map((account) => (
                   <button key={account.id} type="button" onClick={() => { const session = signInDemoAccount(account.id); if (session) navigate(session.dashboard); else setError("This jeweller account is inactive."); }} className="flex items-center justify-between rounded-lg border border-gray-200 px-3.5 py-3 text-left text-sm transition hover:border-[#c4a66d] hover:bg-[#fbf8f1]">
                     <span className="font-medium text-gray-800">{account.name}</span>
                     <span className="text-xs text-gray-500">{account.role === "admin" ? "Admin" : "Jeweller"} →</span>
@@ -81,7 +106,9 @@ export default function Home() {
                 ))}
               </div>
               <p className="text-center text-[11px] leading-5 text-gray-500">Demo sign-in only. This local browser flow is not production authentication.</p>
-            </form>
+              </>}
+              {!demoDashboard && <p className="text-center text-[11px] leading-5 text-gray-500">Sign in with your backend account. Clerk credentials apply after Clerk is configured.</p>}
+            </form>}
           </div>
         </section>
       </div>

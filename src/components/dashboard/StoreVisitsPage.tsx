@@ -30,7 +30,7 @@ export default function StoreVisitsPage({ role }: { role: "admin" | "jeweller" }
     { key: "status", label: "Query status", type: "select", options: visitStatuses.map((value) => ({ label: value, value })) },
     { key: "message", label: "Customer message", type: "textarea" },
   ];
-  function add(values: FormValues) {
+  async function add(values: FormValues) {
     if (!data) return;
     const owner = jewellerId ?? String(values.jewellerId);
     const product = data.products.find((item) => item.id === String(values.productId) && item.jewellerId === owner);
@@ -38,9 +38,9 @@ export default function StoreVisitsPage({ role }: { role: "admin" | "jeweller" }
     const availabilityError = validateVisitAvailability(data.visitingHours.find((item) => item.jewellerId === owner), String(values.date), String(values.time));
     if (availabilityError) throw new Error(availabilityError);
     const visit: StoreVisit = { id: id(), customerName: String(values.customerName).trim(), mobile: String(values.mobile).trim(), email: String(values.email ?? "").trim(), productId: product.id, jewellerId: owner, date: String(values.date), time: String(values.time), message: String(values.message ?? "").trim(), status: String(values.status || "New") as VisitStatus, createdAt: new Date().toISOString() };
-    saveStoreVisit(visit); setAdding(false); reload(); setToast("Store visit query saved.");
+    await saveStoreVisit(visit); setAdding(false); reload(); setToast("Store visit query saved.");
   }
-  function setVisitStatus(visitId: string, next: VisitStatus) { updateVisitStatus(visitId, next); reload(); setToast("Query status updated."); }
+  function setVisitStatus(visitId: string, next: VisitStatus) { void updateVisitStatus(visitId, next).then(() => { void reload(); setToast('Query status updated.'); }).catch(error => setToast(error.message)); }
   if (error) return <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">{error}</p>;
   if (!data) return <p className="rounded-lg bg-white p-5 text-sm text-slate-500">Loading visit requests…</p>;
   return <div className="space-y-5">

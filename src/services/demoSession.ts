@@ -1,4 +1,8 @@
 import { getJewellers } from "./dashboardDataService";
+import { currentDashboardUser, clearDashboardData } from './dashboardDataService';
+import { demoDashboard } from './dashboardMode';
+import { api } from './api';
+import { clerkEnabled, clerkSignOut } from './auth';
 
 export type DemoRole = "admin" | "jeweller";
 export type DemoAccount = {
@@ -21,6 +25,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
 export type DemoSession = Pick<DemoAccount, "id" | "name" | "email" | "role" | "dashboard">;
 
 export function signInToDemo(email: string, password: string): DemoSession | null {
+  if (!demoDashboard) return null;
   if (typeof window === "undefined") return null;
   const fixedAdmin = DEMO_ACCOUNTS.find((item) => item.role === "admin" && item.email.toLowerCase() === email.trim().toLowerCase() && item.password === password);
   let jeweller: ReturnType<typeof getJewellers>[number] | undefined;
@@ -35,6 +40,7 @@ export function signInToDemo(email: string, password: string): DemoSession | nul
 }
 
 export function signInDemoAccount(accountId: string): DemoSession | null {
+  if (!demoDashboard) return null;
   if (typeof window === "undefined") return null;
   const admin = DEMO_ACCOUNTS.find((item) => item.id === accountId && item.role === "admin");
   if (admin) {
@@ -52,6 +58,10 @@ export function signInDemoAccount(accountId: string): DemoSession | null {
 }
 
 export function getDemoSession(): DemoSession | null {
+  if (!demoDashboard) {
+    const user = currentDashboardUser;
+    return user && user.role !== 'customer' ? { id: user.id, name: user.name, email: user.email, role: user.role, dashboard: `/${user.role}/dashboard` } : null;
+  }
   if (typeof window === "undefined") return null;
   try {
     const value = window.sessionStorage.getItem(SESSION_KEY);
@@ -66,7 +76,8 @@ export function getDemoSession(): DemoSession | null {
   }
 }
 
-export function signOutOfDemo() {
+export async function signOutOfDemo() {
+  if (!demoDashboard) { if (clerkEnabled) await clerkSignOut(); else await api('/auth/logout', { method: 'POST' }); clearDashboardData(); return; }
   if (typeof window !== "undefined") window.sessionStorage.removeItem(SESSION_KEY);
 }
 

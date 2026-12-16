@@ -1,4 +1,5 @@
-"use client";
+import { demoDashboard } from '../../../src/services/dashboardMode';
+import StorefrontRedirect from '../../../src/components/StorefrontRedirect';
 
 import { useParams } from "react-router-dom";
 import { Suspense } from "react";
@@ -38,5 +39,7 @@ function PublicProductContent() {
 }
 
 export default function PublicProductPage() {
+  const { productId } = useParams();
+  if (!demoDashboard) return <StorefrontRedirect path={`/product/${encodeURIComponent(productId || '')}`} />;
   return <Suspense fallback={<main className="grid min-h-screen place-items-center bg-[#f6f4ee] text-slate-500">Loading product…</main>}><PublicProductContent /></Suspense>;
 }
