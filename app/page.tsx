@@ -1,6 +1,6 @@
 import { demoDashboard } from '../src/services/dashboardMode';
-import { api } from '../src/services/api';
-import { loadDashboardData, currentDashboardUser } from '../src/services/dashboardDataService';
+import { api, type ApiUser } from '../src/services/api';
+import { prepareDashboard } from '../src/services/dashboardDataService';
 
 import { lazy, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -22,9 +22,10 @@ export default function Home() {
       if (pending) return;
       setPending(true);
       try {
-        await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: accountEmail, password: accountPassword }) });
-        await loadDashboardData();
-        navigate(`/${currentDashboardUser?.role}/dashboard`);
+        const { data } = await api<ApiUser>('/auth/login', { method: 'POST', body: JSON.stringify({ email: accountEmail, password: accountPassword }) });
+        if (data.role === "customer") throw new Error("Dashboard access required.");
+        prepareDashboard(data);
+        navigate(`/${data.role}/dashboard`);
       } catch (error) {
         setError(error instanceof Error ? error.message : 'Sign in failed');
       } finally {

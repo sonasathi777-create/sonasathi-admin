@@ -1,3 +1,4 @@
+import { prepareDashboard } from '../../services/dashboardDataService';
 import { SignIn, SignOutButton, useAuth } from '@clerk/react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,7 +14,7 @@ export default function StaffSignIn() {
     void api<ApiUser>('/auth/me', { signal: controller.signal }).then(result => {
       if (controller.signal.aborted) return;
       if (result.data.role === 'customer') setError('This account does not have dashboard access.');
-      else navigate(`/${result.data.role}/dashboard`, { replace: true });
+      else { prepareDashboard(result.data); navigate(`/${result.data.role}/dashboard`, { replace: true }); }
     }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
   }, [isSignedIn, navigate]);
