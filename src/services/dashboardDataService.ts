@@ -21,6 +21,46 @@ async function pages<T>(path: string) {
     if (!response.pagination || values.length >= response.pagination.total || !response.data.length) return values;
   }
 }
+let signedInUser: ApiUser | null = null;
+export function prepareDashboard(user: ApiUser) {
+  clearDashboardData();
+  signedInUser = user;
+}
+export async function openDashboard() {
+  const user = signedInUser;
+  signedInUser = null;
+  currentDashboardUser = user ?? (await api<ApiUser>('/auth/me')).data;
+  if (currentDashboardUser.role === 'jeweller') await loadDashboardData();
+}
+
+export type AdminSummary = { products: number; visits: number; images: number; jewellers: number; productsByJeweller: Record<string, number> };
+export async function adminSummary() {
+  const { data } = await api<AdminSummary>('/manage/dashboard');
+  if (!data.productsByJeweller) throw new Error('Admin totals require the updated dashboard API.');
+  return data;
+}
+
+function mapJewellers(users: ApiUser[], shops: ShopRecord[]) {
+  const jewellers: Jeweller[] = users.filter(u => u.role === 'jeweller').map(u => {
+    const shop = shops.find(s => s.jewellerId === u.id);
+    return { shops: shops.filter(s => s.jewellerId === u.id).map(s => ({ ...s, logoData: s.logoUrl, bannerData: s.bannerUrl })), profileImage: ('profileImage' in u ? String(u.profileImage || '') : ''), isDemo: ('isDemo' in u ? Boolean(u.isDemo) : false), id: u.id, name: u.name, email: u.email, provisioningStatus: u.provisioningStatus, phone: ('phone' in u ? String(u.phone || '') : ''), status: u.status, createdAt: ('createdAt' in u ? String(u.createdAt) : ''), shop: shop ? { ...shop, logoData: shop.logoUrl, bannerData: shop.bannerUrl } : { shopName: '', ownerName: u.name, address: '', city: '', pin: '', phone: '', whatsapp: '', email: u.email, description: '' } };
+  });
+  return jewellers;
+}
+
+export async function loadAccounts() {
+  if (demoDashboard) {
+    const { jewellers, products } = demo.getDashboardData();
+    const counts: Record<string, number> = {};
+    for (const product of products) counts[product.jewellerId] = (counts[product.jewellerId] ?? 0) + 1;
+    return { jewellers, counts };
+  }
+  const [users, shops, summary] = await Promise.all([
+    pages<ApiUser>('/manage/users'), pages<ShopRecord>('/manage/shops'), adminSummary(),
+  ]);
+  return { jewellers: mapJewellers(users, shops), counts: summary.productsByJeweller };
+}
+
 async function fetchDashboardData() {
   if (demoDashboard) return demo.getDashboardData();
   const version = ++sequence;
@@ -35,10 +75,7 @@ async function fetchDashboardData() {
     api<Partial<DemoData['settings']>>('/manage/settings'), user.role === 'admin' ? api<{ times: string[] } | null>('/manage/gold-rates/schedules') : Promise.resolve({ data: null }),
     api<(VisitingHours & { shopId: string })[] | (VisitingHours & { shopId: string }) | null>('/manage/visiting-hours'),
   ]);
-  const jewellers: Jeweller[] = users.filter(u => u.role === 'jeweller').map(u => {
-    const shop = shops.find(s => s.jewellerId === u.id);
-    return { shops: shops.filter(s => s.jewellerId === u.id).map(s => ({ ...s, logoData: s.logoUrl, bannerData: s.bannerUrl })), profileImage: ('profileImage' in u ? String(u.profileImage || '') : ''), isDemo: ('isDemo' in u ? Boolean(u.isDemo) : false), id: u.id, name: u.name, email: u.email, provisioningStatus: u.provisioningStatus, phone: ('phone' in u ? String(u.phone || '') : ''), status: u.status, createdAt: ('createdAt' in u ? String(u.createdAt) : ''), shop: shop ? { ...shop, logoData: shop.logoUrl, bannerData: shop.bannerUrl } : { shopName: '', ownerName: u.name, address: '', city: '', pin: '', phone: '', whatsapp: '', email: u.email, description: '' } };
-  });
+  const jewellers = mapJewellers(users, shops);
   const rate = reference.data;
   const hoursList = Array.isArray(hours.data) ? hours.data : hours.data ? [hours.data] : [];
   const allHolidays = (await api<{ shopId: string; localDate: string; label?: string; closed: boolean; intervals: {open: string; close: string}[] }[]>('/manage/holiday-exceptions')).data;
@@ -76,32 +113,33 @@ export const getStoreVisits = () => getDashboardData().visits;
 export const getVisitingHours = () => getDashboardData().visitingHours;
 export const getGoldRates = () => getDashboardData().gold;
 const mongoId = (value: string) => /^[a-f\d]{24}$/i.test(value);
-export async function saveJeweller(record: Jeweller) {
+export async function saveJeweller(record: Jeweller, original?: Jeweller) {
   if (demoDashboard) return demo.saveJeweller(record);
   if (mongoId(record.id)) {
-    if (cache?.jewellers.find(j => j.id === record.id)?.email !== record.email) throw new Error('Change verified identity email through Clerk; account email cannot be reassigned here.');
-    return changed(api(`/manage/users/${record.id}`, { method: 'PATCH', body: JSON.stringify({ status: record.status, name: record.name, phone: record.phone }) }));
+    if (original?.email !== record.email) throw new Error('Change verified identity email through Clerk; account email cannot be reassigned here.');
+    cacheAt = 0;
+    return api(`/manage/users/${record.id}`, { method: 'PATCH', body: JSON.stringify({ status: record.status, name: record.name, phone: record.phone }) });
   }
-  return changed((async () => {
-    const created = await api<{ id: string }>('/manage/jewellers', { method: 'POST', body: JSON.stringify({ name: record.name, email: record.email, ...(usesInvitations ? { phone: record.phone } : { password: record.password }) }) });
-    if (record.shop.shopName && record.shop.city) await saveShopProfile(created.data.id, record.shop);
-    return created;
-  })());
+  cacheAt = 0;
+  const created = await api<{ id: string }>('/manage/jewellers', { method: 'POST', body: JSON.stringify({ name: record.name, email: record.email, ...(usesInvitations ? { phone: record.phone } : { password: record.password }) }) });
+  if (record.shop.shopName && record.shop.city) await writeShopProfile(created.data.id, record.shop);
+  return created;
 }
 export async function saveShopProfile(jewellerId: string, shop: ShopProfile) {
   if (demoDashboard) return demo.saveShopProfile(jewellerId, shop);
+  return changed(writeShopProfile(jewellerId, shop));
+}
+async function writeShopProfile(jewellerId: string, shop: ShopProfile) {
   const existing = shop.id ? cache?.shops?.find(s => s.id === shop.id) : undefined;
   const body = { shopName: shop.shopName, slug: existing?.slug || `${shop.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${jewellerId.slice(-6)}`, ownerName: shop.ownerName, address: shop.address, city: shop.city, state: shop.state || '', pin: shop.pin, phone: shop.phone, whatsapp: shop.whatsapp, ...(shop.email ? { email: shop.email } : {}), description: shop.description, status: shop.status, productCategories: shop.productCategories };
-  return changed((async () => {
-    const saved = await api<{ id: string }>(shop.id ? `/manage/shops/by-id/${shop.id}` : '/manage/shops', { method: shop.id ? 'PATCH' : 'POST', body: JSON.stringify({ ...body, ...(!shop.id && currentDashboardUser?.role === 'admin' ? { jewellerId } : {}) }) });
-    for (const [value, kind] of [[shop.logoData, 'shopLogo'], [shop.bannerData, 'shopCover']]) {
-      if (!value?.startsWith('data:image/')) continue;
-      const blob = await fetch(value).then(response => response.blob()), form = new FormData();
-      form.append('images', blob, `branding.${blob.type.split('/')[1] === 'jpeg' ? 'jpg' : blob.type.split('/')[1]}`);
-      await api(`/manage/media/upload?kind=${kind}&targetId=${saved.data.id}`, { method: 'POST', body: form });
-    }
-    return saved;
-  })());
+  const saved = await api<{ id: string }>(shop.id ? `/manage/shops/by-id/${shop.id}` : '/manage/shops', { method: shop.id ? 'PATCH' : 'POST', body: JSON.stringify({ ...body, ...(!shop.id && currentDashboardUser?.role === 'admin' ? { jewellerId } : {}) }) });
+  for (const [value, kind] of [[shop.logoData, 'shopLogo'], [shop.bannerData, 'shopCover']]) {
+    if (!value?.startsWith('data:image/')) continue;
+    const blob = await fetch(value).then(response => response.blob()), form = new FormData();
+    form.append('images', blob, `branding.${blob.type.split('/')[1] === 'jpeg' ? 'jpg' : blob.type.split('/')[1]}`);
+    await api(`/manage/media/upload?kind=${kind}&targetId=${saved.data.id}`, { method: 'POST', body: form });
+  }
+  return saved;
 }
 export async function saveProduct(product: Product) {
   if (demoDashboard) { demo.saveProduct(product); return product; }
@@ -152,6 +190,6 @@ export async function saveSettings(settings: DemoData['settings']) { if (demoDas
 export async function createExport() { if (demoDashboard) return demo.createExport(); return JSON.stringify({ version: 1, data: getDashboardData() }, null, 2); }
 export async function importData(json: string) { if (demoDashboard) return demo.importData(json); throw new Error('Live imports require an authenticated migration manifest and review. Browser backups are preserved.'); }
 export function restoreSeedData() { if (demoDashboard) return demo.restoreSeedData(); throw new Error('Live database records cannot be replaced by browser seed data.'); }
-export function clearDashboardData() { if (demoDashboard) return demo.clearDashboardData(); cache = null; currentDashboardUser = null; }
+export function clearDashboardData() { if (demoDashboard) return demo.clearDashboardData(); sequence++; pendingLoad = null; signedInUser = null; cache = null; cacheAt = 0; currentDashboardUser = null; }
 export function getStorageUsage() { return demoDashboard ? demo.getStorageUsage() : 0; }
 export function saveDashboardData(data: DemoData) { if (demoDashboard) return demo.saveDashboardData(data); throw new Error('Use the protected domain API to change business records.'); }

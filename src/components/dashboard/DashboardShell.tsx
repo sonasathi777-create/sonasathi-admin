@@ -2,7 +2,7 @@
 
 import { Link } from "react-router-dom";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
   Activity, Boxes, CalendarDays, ChevronLeft, ChevronRight,
   CircleDollarSign, Gem, LayoutDashboard, LogOut, Menu, Settings, Store, Tags,
@@ -13,8 +13,8 @@ import { getJewellers } from "../../services/dashboardDataService";
 import NotificationMenu from './NotificationMenu';
 import GoldRateScheduler from "./GoldRateScheduler";
 import { demoDashboard } from '../../services/dashboardMode';
-import { loadDashboardData } from '../../services/dashboardDataService';
-import { api } from '../../services/api';
+import { openDashboard } from '../../services/dashboardDataService';
+
 
 const adminNav = [
   { label: "Overview", slug: "", icon: LayoutDashboard },
@@ -56,25 +56,27 @@ export default function DashboardShell({ role, children }: { role: DemoRole; chi
   const currentSlug = pathname.startsWith(prefix) ? pathname.slice(prefix.length).replace(/^\//, "").split("/")[0] : "";
   const pageTitle = currentSlug ? labelForSlug[currentSlug] ?? "Overview" : "Dashboard Overview";
 
+  const redirectHome = useEffectEvent(() => navigate("/", { replace: true }));
+
   useEffect(() => {
     let activeEffect = true;
     const timer = window.setTimeout(async () => {
       if (!demoDashboard) {
-        try { await api('/auth/me'); await loadDashboardData(); }
-        catch { if (activeEffect) navigate('/', { replace: true }); return; }
+        try { await openDashboard(); }
+        catch { if (activeEffect) redirectHome(); return; }
       }
       if (!activeEffect) return;
       const active = getDemoSession();
       const jewellerIsActive = active?.role !== "jeweller" || getJewellers().some((item) => item.id === active.id && item.status === "active");
       if (!active || active.role !== role || !jewellerIsActive) {
         signOutOfDemo();
-        navigate("/", { replace: true });
+        redirectHome();
         return;
       }
       setSession(active);
     }, 0);
     return () => { activeEffect = false; window.clearTimeout(timer); };
-  }, [role, navigate]);
+  }, [role]);
 
   useEffect(() => {
     if (!mobileOpen) return;

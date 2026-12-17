@@ -1,18 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState, useRef } from "react";
-import { loadDashboardData, type DemoData } from "../services/dashboardDataService";
+import { loadDashboardData } from "../services/dashboardDataService";
 
-export function useDashboardData() {
-  const [data, setData] = useState<DemoData | null>(null);
+export function useDashboardData() { return useDashboardLoader(loadDashboardData); }
+
+export function useDashboardLoader<T>(load: (force: boolean) => Promise<T>) {
+  const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
   const generation = useRef(0);
   const invalidate = useCallback(() => { generation.current++; }, []);
   const reload = useCallback(async (force = false) => {
     const version = ++generation.current;
-    try { const result = await loadDashboardData(force); if (version === generation.current) { setData(result); setError(''); } }
+    try { const result = await load(force); if (version === generation.current) { setData(result); setError(''); } }
     catch (reason) { if (version === generation.current) setError(reason instanceof Error ? reason.message : "Dashboard data could not be loaded."); }
-  }, []);
+  }, [load]);
   useEffect(() => {
     const timer = window.setTimeout(reload, 0);
     const refresh = window.setInterval(() => { void reload(true); }, 30000);

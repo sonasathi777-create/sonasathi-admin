@@ -63,6 +63,8 @@ test('super admin manages locations and customers can locate nearby or switch ma
 });
 
 test('original dashboards and customer pages share persistent catalogue, wishlist, cart and visits', async ({ page, browser }) => {
+  const requests: string[] = [];
+  page.on('request', request => requests.push(new URL(request.url()).pathname));
   test.setTimeout(120000);
   page.setDefaultTimeout(15000);
   await page.goto('/');
@@ -70,8 +72,10 @@ test('original dashboards and customer pages share persistent catalogue, wishlis
   await page.getByLabel('Password', { exact: true }).fill('BrowserTest123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
+  await expect(page.getByText('Listings', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Jeweller Accounts', exact: true }).click();
   await page.getByRole('button', { name: 'Add jeweller', exact: true }).click();
+  expect(requests.filter(path => /\/(auth\/me|manage\/(products|visits|media))$/.test(path))).toEqual([]);
   await page.getByLabel('Account name', { exact: true }).fill('Original Jeweller');
   await page.getByRole('dialog').getByLabel('Email address', { exact: true }).fill('original-jeweller@example.test');
   await page.getByLabel('Contact number', { exact: true }).fill('9999999999');
@@ -109,6 +113,8 @@ test('original dashboards and customer pages share persistent catalogue, wishlis
   await customer.getByLabel('Password', { exact: true }).fill('BrowserTest123!');
   await customer.getByRole('button', { name: 'Login', exact: true }).click();
   await expect(customer.getByRole('status')).toContainText('Signed in');
+  const welcome = customer.getByRole('button', { name: 'Close welcome', exact: true });
+  await customer.addLocatorHandler(welcome, () => welcome.click());
   await customer.goto('http://127.0.0.1:3011/jewellery/rings');
   await customer.getByRole('link', { name: 'Original live ring', exact: true }).first().click();
   await expect(customer.getByRole('heading', { name: 'Original live ring', exact: true })).toBeVisible();
@@ -245,7 +251,7 @@ test('catalogue skeletons reserve cards while data is delayed and disappear when
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  await context.route(url => url.pathname === '/api/v1/products', async route => { await gate; await route.continue(); });
+  await context.route(url => url.pathname === '/api/v1/catalogue', async route => { await gate; await route.continue(); });
   const customer = await context.newPage();
   try {
     await customer.goto('http://127.0.0.1:3011');
@@ -270,7 +276,7 @@ test('catalogue skeletons reserve cards while data is delayed and disappear when
 
 test('failed catalogue loading clears skeletons and reports the error', async ({ browser }) => {
   const context = await browser.newContext();
-  await context.route(url => url.pathname === '/api/v1/products', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Temporary catalogue outage' } }) }));
+  await context.route(url => url.pathname === '/api/v1/catalogue', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Temporary catalogue outage' } }) }));
   const customer = await context.newPage();
   try {
     await customer.goto('http://127.0.0.1:3011');
