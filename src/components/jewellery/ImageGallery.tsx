@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   deleteJewelleryImage,
   getJewelleryImageUrl,
-  listJewelleryImages,
+  listJewelleryImages, loadGallery,
   updateJewelleryImages,
   type JewelleryImage,
 } from "../../services/imageStorageService";
@@ -22,6 +22,7 @@ export default function ImageGallery({ productId, jewellerId, onChange, onReplac
     setError("");
     const next: GalleryItem[] = [];
     try {
+      await loadGallery(productId);
       for (const image of listJewelleryImages(productId, jewellerId)) {
         const url = await getJewelleryImageUrl(image.id);
         if (url) next.push({ ...image, url });
@@ -68,7 +69,7 @@ export default function ImageGallery({ productId, jewellerId, onChange, onReplac
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {items.map((item, index) => (
           <article key={item.id} className="space-y-2 rounded border border-gray-200 p-2">
-            <img src={item.url} alt={item.name} width={480} height={480} className="aspect-square w-full rounded object-cover" />
+            <img loading="lazy" decoding="async" src={item.url} alt={item.name} width={480} height={480} className="aspect-square w-full rounded object-cover" />
             <p className="truncate text-xs">{item.name}{item.isPrimary ? " · Primary" : ""}</p>
             {!item.id.startsWith('shared-demo:') && <div className="flex flex-wrap gap-2 text-xs">
               {!item.isPrimary && <button type="button" onClick={() => void commit(items, item.id)}>Set primary</button>}

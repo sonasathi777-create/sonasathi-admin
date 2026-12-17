@@ -1,3 +1,4 @@
+import axios from 'axios';
 export type ApiUser = { id: string; name: string; email: string; role: 'admin' | 'jeweller' | 'customer'; status: 'active' | 'inactive'; provisioningStatus?: 'pending' | 'ready' | 'failed' };
 export type ApiResponse<T> = { data: T; pagination?: { page: number; limit: number; total: number } };
 export class ApiError extends Error {
@@ -14,13 +15,17 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<A
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  const timeout = AbortSignal.timeout(20000);
-  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
-  const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || '/api/v1'}${path}`, { ...options, signal, credentials: 'include', cache: 'no-store', headers });
+  const response = await axios.request({
+    url: `${import.meta.env.VITE_API_BASE_URL || '/api/v1'}${path}`,
+    method: options.method ?? 'GET', headers: Object.fromEntries(headers),
+    data: options.body, withCredentials: true, timeout: 20000,
+    signal: options.signal ?? undefined, validateStatus: () => true,
+  });
   if (response.status === 204) return { data: undefined as T };
-  const body = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(body?.error?.message || `API request failed (${response.status})`, response.status);
-  return body;
+  if (response.status < 200 || response.status >= 300) {
+    throw new ApiError(response.data?.error?.message || `API request failed (${response.status})`, response.status);
+  }
+  return response.data;
 }
 export async function upload<T>(path: string, body: FormData, onProgress?: (percent: number) => void): Promise<ApiResponse<T>> {
   const token = await sessionToken();

@@ -1,7 +1,7 @@
 import { demoDashboard } from '../../services/dashboardMode';
-import { getJewellers } from '../../services/dashboardDataService';
+import { pages, type Jeweller } from '../../services/dashboardDataService';
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ImageUploader from "./ImageUploader";
 import ImageGallery from "./ImageGallery";
 import type { Product } from "../../services/dashboardDataService";
@@ -11,18 +11,32 @@ const demoJewellers = [
   { id: "jeweller-002", name: "Jeweller 2" },
 ];
 
-type Props = { initialJewellerId?: string; allowJewellerSelection?: boolean; initialProductId?: string; productOptions?: Product[] };
+type Option = Pick<Product, "id" | "jewellerId" | "name">;
+type Props = { owners?: Jeweller[]; initialJewellerId?: string; allowJewellerSelection?: boolean; initialProductId?: string; productOptions?: Product[] };
 
-export default function JewelleryImageManager({ initialJewellerId = demoJewellers[0].id, allowJewellerSelection = true, initialProductId = "product-001", productOptions }: Props) {
-  const jewellers = demoDashboard ? demoJewellers : getJewellers().map(owner => ({id:owner.id,name:owner.shop.shopName || owner.name}));
+export default function JewelleryImageManager({ owners, initialJewellerId = demoJewellers[0].id, allowJewellerSelection = true, initialProductId = "product-001", productOptions }: Props) {
+  const jewellers = demoDashboard ? demoJewellers : (owners ?? []).map(owner => ({id:owner.id,name:owner.shop.shopName || owner.name}));
   const [jewellerId, setJewellerId] = useState(initialJewellerId);
   const [productId, setProductId] = useState(initialProductId);
   const [galleryVersion, setGalleryVersion] = useState(0);
   const [replaceImageId, setReplaceImageId] = useState<string | undefined>();
-  const availableProducts = productOptions?.filter((product) => product.jewellerId === jewellerId) ?? [];
+  const [options, setOptions] = useState<Option[]>([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (demoDashboard || !jewellerId) return;
+    const controller = new AbortController();
+    void pages<Option>('/manage/products?view=options&jewellerId=' + jewellerId, controller.signal).then(rows => {
+      if (controller.signal.aborted) return;
+      setOptions(rows);
+      setProductId(rows[0]?.id ?? '');
+    }).catch(reason => { if (!controller.signal.aborted) setError(reason.message); });
+    return () => controller.abort();
+  }, [jewellerId]);
+  const availableProducts = (demoDashboard ? productOptions : options)?.filter((product) => product.jewellerId === jewellerId) ?? [];
 
   return (
     <main className="mx-auto w-full max-w-5xl space-y-5 p-0 sm:space-y-6 sm:p-2">
+      {error && <p role="alert">{error}</p>}
       <header className="space-y-2">
         <p className="text-sm font-medium uppercase tracking-[0.18em] text-amber-700">Sonasathi · Local demo</p>
         <h1 className="text-3xl font-semibold tracking-tight text-gray-950">Jewellery images</h1>
@@ -37,7 +51,7 @@ export default function JewelleryImageManager({ initialJewellerId = demoJeweller
           <select
             className="block w-full rounded-md border border-gray-300 bg-white px-3 py-2"
             value={jewellerId}
-          onChange={(event) => { const nextJeweller = event.target.value; setJewellerId(nextJeweller); const firstProduct = productOptions?.find((product) => product.jewellerId === nextJeweller); setProductId(firstProduct?.id ?? ""); }}
+          onChange={(event) => { const nextJeweller = event.target.value; setError(''); setReplaceImageId(undefined); setJewellerId(nextJeweller); const firstProduct = productOptions?.find((product) => product.jewellerId === nextJeweller); setProductId(firstProduct?.id ?? ""); }}
           >
             {jewellers.map((jeweller) => <option key={jeweller.id} value={jeweller.id}>{jeweller.name}</option>)}
           </select>
@@ -47,7 +61,7 @@ export default function JewelleryImageManager({ initialJewellerId = demoJeweller
           {productOptions ? <select
             className="block w-full rounded-md border border-gray-300 px-3 py-2"
             value={productId}
-            onChange={(event) => setProductId(event.target.value)}
+            onChange={(event) => { setReplaceImageId(undefined); setProductId(event.target.value); }}
           >
             <option value="">Choose a product</option>
             {availableProducts.map((product) => <option key={product.id} value={product.id}>{product.name} · {product.id}</option>)}

@@ -19,6 +19,7 @@ export type Jeweller = {
   id: string; name: string; email: string; phone: string; password?: string; status: AccountStatus; shop: ShopProfile; createdAt: string;
 };
 export type Product = {
+  images?: string[]; isDemo?: boolean;
   shopId?: string;
   priceSnapshot?: { mode: string; actualPricePaise: number; sellingDiscountPaise: number; finalPricePaise: number; calculatedAt: string; goldValuePaise?: number; makingChargePaise?: number; makingDiscountPaise?: number; stoneChargesPaise?: number; additionalChargesPaise?: number; subtotalDiscountPaise?: number; subtotalPaise?: number; taxPaise?: number };
   id: string; jewellerId: string; name: string; category: string; purity: string; metal?: string; weight: number;
@@ -29,10 +30,11 @@ export type Product = {
   breakdownDiscount?: number; gstPercentage?: number; pricingMode?: "manual" | "breakdown"; goldRateSource?: string; goldRateTimestamp?: string;
 };
 export type StoreVisit = {
+  productName?: string;
   id: string; customerName: string; mobile: string; email: string; productId: string; jewellerId: string;
   date: string; time: string; message: string; status: VisitStatus; createdAt: string;
 };
-export type Category = { id: string; name: string; description: string; active: boolean };
+export type Category = { productCount?: number; id: string; name: string; description: string; active: boolean };
 export type GoldOverride = { id?: string; jewellerId: string; purity?: string; rate24k: number; updatedAt: string; expiresAt: string; status?: "active" | "expired"; endReason?: "replaced" | "timeout" };
 export type GoldFetch = { id: string; rate24k: number | null; source: string; success: boolean; message: string; fetchedAt: string; sourceTimestamp?: string; currency?: string; unit?: string };
 export type GoldData = { referenceRate24k: number; lastFetchedAt: string; fetchTimes: [string, string]; history: GoldFetch[]; overrides: GoldOverride[]; source?: string; sourceTimestamp?: string; currency?: string; unit?: string; referencePurityKarat?: number };

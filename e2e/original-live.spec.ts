@@ -101,6 +101,17 @@ test('original dashboards and customer pages share persistent catalogue, wishlis
   await page.getByRole('button', { name: 'Close editor', exact: true }).click();
   const records = (await (await page.request.get('/api/v1/manage/shops')).json()).data;
   const owner = records.find((s: {shopName: string}) => s.shopName === 'Original Gold House').jewellerId;
+  const mediaRequests: URL[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/v1/manage/media') mediaRequests.push(url);
+  });
+  await page.getByRole('link', { name: 'Product Images', exact: true }).click();
+  await expect(page.getByText('No images saved for this listing.', { exact: true })).toBeVisible();
+  expect(mediaRequests.length).toBeGreaterThan(0);
+  expect(mediaRequests.every(url => url.searchParams.has('productId'))).toBeTruthy();
+  await page.getByRole('link', { name: 'Gold Rates', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Fetch schedule', exact: true })).toBeVisible();
   const hours = await page.request.put('/api/v1/manage/visiting-hours', { headers: { Origin: 'http://127.0.0.1:3010' }, data: { jewellerId: owner, week: ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map(day => ({ day, closed: false, intervals: [{ open: '10:00', close: '12:00' }] })), slotDuration: 30, capacity: 1, leadTime: 0, horizon: 30, cancellationLeadTime: 60 } });
   expect(hours.ok()).toBeTruthy();
 
@@ -285,4 +296,50 @@ test('failed catalogue loading clears skeletons and reports the error', async ({
     await expect(customer.getByRole('progressbar')).toHaveCount(0);
     await expect(customer.locator('.catalogue-skeleton-card')).toHaveCount(0);
   } finally { await context.close(); }
+});
+
+test('admin scrolls listings, searches across pages and leaves pending requests behind', async ({ page }) => {
+  const pages: number[] = [];
+  const records = Array.from({ length: 61 }, (_, index) => ({
+    id: String(index + 1).padStart(24, '0'), name: 'Test ring ' + (index + 1),
+    category: 'Rings', jewellerId: 'owner', status: 'draft', purity: '22K', weight: 1,
+    actualPrice: 100, offerAmount: 0, description: '', createdAt: '2026-01-01',
+  }));
+  await page.route(url => url.pathname === '/api/v1/manage/products', async route => {
+    const params = new URL(route.request().url()).searchParams;
+    const number = Number(params.get('page')), limit = Number(params.get('limit'));
+    const query = params.get('q') ?? '';
+    if (!query) pages.push(number);
+    if (query === 'pending') await new Promise(resolve => setTimeout(resolve, 800));
+    const filtered = records.filter(row => row.name.includes(query));
+    await route.fulfill({ json: {
+      data: filtered.slice((number - 1) * limit, number * limit),
+      pagination: { page: number, limit, total: filtered.length },
+    } });
+  });
+  await page.goto('/');
+  await page.getByLabel('Email address', { exact: true }).fill('admin@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('BrowserTest123!');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('link', { name: 'Jewellery Products', exact: true }).click();
+  await expect(page.getByText('Test ring 30', { exact: true })).toBeVisible();
+  expect(pages).toEqual([1]);
+  await page.getByRole('button', { name: 'Load more' }).scrollIntoViewIfNeeded();
+  await expect(page.getByText('Test ring 60', { exact: true })).toBeVisible();
+  expect(pages).toEqual([1, 2]);
+  const search = page.getByPlaceholder(/Search product name/);
+  await search.fill('ring 61');
+  await expect(page.getByText('Test ring 61', { exact: true })).toBeVisible();
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  const pending = page.waitForRequest(request => request.url().includes('q=pending'));
+  await search.fill('pending');
+  await pending;
+  const requests: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes('/manage/')) requests.push(path);
+  });
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByText('Admin preferences', { exact: true })).toBeVisible();
+  expect(requests).toEqual(['/api/v1/manage/settings']);
 });

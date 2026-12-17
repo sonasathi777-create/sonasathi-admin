@@ -10,7 +10,7 @@ import { ActionButton, Modal, Panel, Table, type FormField, type FormValues } fr
 const specialFields: FormField[] = [{ key: "date", label: "Date", type: "date", required: true }, { key: "label", label: "Holiday or event name", required: true }, { key: "closed", label: "Hours", type: "select", options: [{ label: "Closed all day", value: "true" }, { label: "Special opening hours", value: "false" }] }, { key: "open", label: "Opens at", type: "time" }, { key: "close", label: "Closes at", type: "time" }];
 
 export default function VisitingHoursPage({ role }: { role: "admin" | "jeweller" }) {
-  const { data, error, reload } = useDashboardData();
+  const { data, error, reload } = useDashboardData('hours');
   const [selectedShopId, setSelectedShopId] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [policyOpen, setPolicyOpen] = useState(false);

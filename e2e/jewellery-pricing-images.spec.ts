@@ -118,6 +118,8 @@ test("Jeweller can set separate prices for each purity from the dropdown", async
 });
 
 test("opening admin gold rates replaces the demo value with the IBJA response", async ({ page }) => {
+  // Keep the scheduled 10:00 IST fetch from racing the page's first fetch.
+  await page.clock.setFixedTime(new Date('2026-12-17T09:00:00+05:30'));
   await page.goto("/");
   await page.getByRole("button", { name: /Super Admin/ }).click();
   await expect(page).toHaveURL(/admin\/dashboard$/);

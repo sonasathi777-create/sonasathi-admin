@@ -3,7 +3,8 @@ import { demoDashboard } from '../../services/dashboardMode';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CircleDollarSign, RefreshCw, Save } from "lucide-react";
 import { getDemoSession } from "../../services/demoSession";
-import { getGoldRates, refreshServerGoldRate, recordGoldFetch, saveGoldFetchTimes, saveGoldRateOverride, saveReferenceGoldRate } from "../../services/dashboardDataService";
+import { usePagedList } from "../../hooks/usePagedList";
+import { refreshServerGoldRate, recordGoldFetch, saveGoldFetchTimes, saveGoldRateOverride, saveReferenceGoldRate } from "../../services/dashboardDataService";
 import { useDashboardData } from "../../hooks/useDashboardData";
 import { ActionButton, Modal, Panel, Table, type FormField, type FormValues } from "./SharedUI";
 import { SUPPORTED_GOLD_PURITIES } from "../../utils/productPricing";
@@ -13,11 +14,11 @@ const rupees = (value: number) => new Intl.NumberFormat("en-IN", { style: "curre
 const AUTO_FETCH_KEY = "sonasathi:ibja-initial-fetch-attempted:v1";
 
 export default function GoldRatesPage({ role }: { role: "admin" | "jeweller" }) {
-  const { data, error, reload } = useDashboardData();
+  const { data, error, reload } = useDashboardData('gold');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [reference, setReference] = useState("");
-  const [times, setTimes] = useState<[string, string]>(["10:00", "16:00"]);
+  const [editedTimes, setTimes] = useState<[string, string] | null>(null);
   const [addingOverride, setAddingOverride] = useState(false);
   const [nowMs, setNowMs] = useState(0);
   const [overridePurity, setOverridePurity] = useState<string>("24K");
@@ -25,12 +26,22 @@ export default function GoldRatesPage({ role }: { role: "admin" | "jeweller" }) 
   const sessionId = role === "jeweller" ? getDemoSession()?.id : null;
   const jewellers = useMemo(() => (data?.jewellers ?? []).filter((item) => !sessionId || item.id === sessionId), [data, sessionId]);
   const gold = data?.gold;
+  const times: [string, string] = editedTimes ?? gold?.fetchTimes ?? ["10:00", "16:00"];
+  const runs = usePagedList<{id:string;ratePaise?:number;source?:string;status:string;createdAt:string;lastError?:string}>(
+    !demoDashboard && role === 'admin' ? '/manage/gold-rates/history' : null
+  );
+  const refreshHistory = runs.reload;
+  const history = demoDashboard ? gold?.history ?? [] : runs.rows.map(run => ({
+    id: run.id, rate24k: run.ratePaise === undefined ? null : run.ratePaise / 100,
+    source: run.source || 'Gold rate worker', success: run.status === 'succeeded',
+    message: run.lastError || run.status, fetchedAt: run.createdAt,
+  }));
   const fields: FormField[] = [
     ...(role === "admin" ? [{ key: "jewellerId", label: "Jeweller", type: "select" as const, required: true, options: (data?.jewellers ?? []).map((item) => ({ label: item.shop.shopName, value: item.id })) }] : []),
     { key: "purity", label: "Purity", type: "select", required: true, options: SUPPORTED_GOLD_PURITIES.map((value) => ({ label: value, value })) },
     { key: "rate24k", label: "Custom rate for selected purity (₹ / g)", type: "number", step: "0.01", required: true },
   ];
-  useEffect(() => { const timer = window.setTimeout(() => { setNowMs(new Date().getTime()); try { setTimes(getGoldRates().fetchTimes); } catch { /* the page already shows the dashboard storage error */ } }, 0); return () => window.clearTimeout(timer); }, []);
+  useEffect(() => { const timer = window.setTimeout(() => { setNowMs(new Date().getTime()); }, 0); return () => window.clearTimeout(timer); }, []);
 
   const fetchRate = useCallback(async () => {
     setBusy(true); setMessage("");
@@ -45,8 +56,8 @@ export default function GoldRatesPage({ role }: { role: "admin" | "jeweller" }) 
       const detail = reason instanceof Error ? reason.message : "Rate service could not be reached.";
       try { recordGoldFetch({ rate24k: null, source: "Metals.Dev / IBJA", success: false, message: detail }); } catch { /* keep the fetch message visible */ }
       setMessage(detail); reload();
-    } finally { setBusy(false); }
-  }, [reload]);
+    } finally { setBusy(false); if (!demoDashboard) refreshHistory(); }
+  }, [reload, refreshHistory]);
 
   useEffect(() => {
     if (role !== "admin" || !gold?.source?.startsWith("Demo reference")) return;
@@ -102,9 +113,9 @@ export default function GoldRatesPage({ role }: { role: "admin" | "jeweller" }) 
         <div className="mt-5 border-t border-gray-100 pt-4"><p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Override audit history</p>{gold.overrides.filter((item) => !sessionId || item.jewellerId === sessionId).length ? <Table headings={["Shop", "Purity", "Rate", "Started", "Ended", "Status"]}>{gold.overrides.filter((item) => !sessionId || item.jewellerId === sessionId).slice().sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).map((item) => { const expired = item.status === "expired" || new Date(item.expiresAt).getTime() <= nowMs; return <tr key={item.id ?? `${item.jewellerId}-${item.purity}-${item.updatedAt}`}><td className="px-3 py-3">{data.jewellers.find((j) => j.id === item.jewellerId)?.shop.shopName ?? item.jewellerId}</td><td className="px-3 py-3">{item.purity ?? "24K"}</td><td className="px-3 py-3">{rupees(item.rate24k)} / g</td><td className="px-3 py-3 text-xs">{new Date(item.updatedAt).toLocaleString()}</td><td className="px-3 py-3 text-xs">{new Date(item.expiresAt).toLocaleString()}{item.endReason ? ` · ${item.endReason}` : ""}</td><td className="px-3 py-3">{expired ? "Expired" : "Active"}</td></tr>; })}</Table> : <p className="text-sm text-slate-500">No override history.</p>}</div>
       </Panel>
     </div>
-    {role === "admin" && <Panel title="Fetch schedule" description="The backend worker executes the configured times in Asia/Kolkata."><div className="flex flex-wrap items-end gap-4">{times.map((time, index) => <label key={index} className="text-xs font-semibold text-slate-600">Fetch {index + 1}<input type="time" value={time} onChange={(event) => setTimes((old) => old.map((item, i) => i === index ? event.target.value : item) as [string, string])} className="mt-1.5 block rounded-lg border border-gray-200 px-3 py-2 text-sm" /></label>)}<ActionButton variant="secondary" onClick={saveTimes}><Save size={15} /> Save times</ActionButton></div></Panel>}
+    {role === "admin" && <Panel title="Fetch schedule" description="The backend worker executes the configured times in Asia/Kolkata."><div className="flex flex-wrap items-end gap-4">{times.map((time, index) => <label key={index} className="text-xs font-semibold text-slate-600">Fetch {index + 1}<input type="time" value={time} onChange={(event) => setTimes((old) => (old ?? times).map((item, i) => i === index ? event.target.value : item) as [string, string])} className="mt-1.5 block rounded-lg border border-gray-200 px-3 py-2 text-sm" /></label>)}<ActionButton variant="secondary" onClick={saveTimes}><Save size={15} /> Save times</ActionButton></div></Panel>}
     {message && <p role="status" className="rounded-lg border border-[#e8e4da] bg-white px-4 py-3 text-sm text-slate-700">{message}</p>}
-    <Panel title="Fetch history & API logs" description="Successful updates and failed fetches are recorded by the backend.">{gold.history.length ? <Table headings={["Time", "Source", "Rate", "Result"]}>{gold.history.map((item) => <tr key={item.id}><td className="px-3 py-3 text-xs text-slate-500">{new Date(item.fetchedAt).toLocaleString()}</td><td className="px-3 py-3">{item.source}</td><td className="px-3 py-3">{item.rate24k ? `${rupees(item.rate24k)} / g` : "—"}</td><td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs ${item.success ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{item.success ? "Success" : "Failed"}: {item.message}</span></td></tr>)}</Table> : <p className="text-sm text-slate-500">No fetch attempts logged.</p>}</Panel>
+    <Panel title="Fetch history & API logs" description="Successful updates and failed fetches are recorded by the backend.">{history.length ? <Table headings={["Time", "Source", "Rate", "Result"]}>{history.map((item) => <tr key={item.id}><td className="px-3 py-3 text-xs text-slate-500">{new Date(item.fetchedAt).toLocaleString()}</td><td className="px-3 py-3">{item.source}</td><td className="px-3 py-3">{item.rate24k ? `${rupees(item.rate24k)} / g` : "—"}</td><td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs ${item.success ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{item.success ? "Success" : "Failed"}: {item.message}</span></td></tr>)}</Table> : runs.busy ? null : <p className="text-sm text-slate-500">No fetch attempts logged.</p>}{runs.footer}</Panel>
     {addingOverride && <Modal title="Set jeweller gold-rate override" fields={fields} initial={{ jewellerId: jewellers[0]?.id || "", purity: "24K", rate24k: "" }} onClose={() => setAddingOverride(false)} onSave={saveOverride} />}
   </div>;
 }

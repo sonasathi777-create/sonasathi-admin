@@ -1,5 +1,5 @@
 import { demoDashboard } from '../../services/dashboardMode';
-import { getDashboardData } from '../../services/dashboardDataService';
+
 
 
 import { useMemo, useState } from "react";
@@ -33,7 +33,7 @@ export default function ProductEditor({ product, jewellers, categories, gold, ov
   const categoryFields = getProductCategoryFields(draft.category);
   const appliedRate = getAppliedGoldRate(gold, overrides, draft.jewellerId, draft.purity);
   const price = calculatePriceBreakdown(draft, appliedRate);
-  const stores = demoDashboard ? [] : (getDashboardData().shops || []).filter(s => s.jewellerId === draft.jewellerId);
+  const stores = demoDashboard ? [] : jewellers.find(owner => owner.id === draft.jewellerId)?.shops ?? [];
   const inputClass = "mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#a98b52] focus:ring-2 focus:ring-[#d6b46b]/20";
 
   function update<K extends keyof Product>(key: K, value: Product[K]) {

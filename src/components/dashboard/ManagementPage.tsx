@@ -1,18 +1,22 @@
-"use client";
+import { lazy, Suspense } from "react";
 
-import LocationsPage from './LocationsPage';
+const LocationsPage = lazy(() => import("./LocationsPage"));
 
-import AccountsPage from "./AccountsPage";
-import CategoriesPage from "./CategoriesPage";
-import GoldRatesPage from "./GoldRatesPage";
-import ProductImagesPage from "./ProductImagesPage";
-import ProductsPage from "./ProductsPage";
-import SettingsPage from "./SettingsPage";
-import ShopProfilesPage from "./ShopProfilesPage";
-import StoreVisitsPage from "./StoreVisitsPage";
-import VisitingHoursPage from "./VisitingHoursPage";
+const AccountsPage = lazy(() => import("./AccountsPage"));
+const CategoriesPage = lazy(() => import("./CategoriesPage"));
+const GoldRatesPage = lazy(() => import("./GoldRatesPage"));
+const ProductImagesPage = lazy(() => import("./ProductImagesPage"));
+const ProductsPage = lazy(() => import("./ProductsPage"));
+const SettingsPage = lazy(() => import("./SettingsPage"));
+const ShopProfilesPage = lazy(() => import("./ShopProfilesPage"));
+const StoreVisitsPage = lazy(() => import("./StoreVisitsPage"));
+const VisitingHoursPage = lazy(() => import("./VisitingHoursPage"));
 
-export default function ManagementPage({ section, role }: { section: string; role: "admin" | "jeweller" }) {
+export default function ManagementPage(props: { section: string; role: "admin" | "jeweller" }) {
+  return <Suspense fallback={<p role="status">Loading...</p>}><Section {...props} /></Suspense>;
+}
+
+function Section({ section, role }: { section: string; role: "admin" | "jeweller" }) {
   if (section === "locations" && role === "admin") return <LocationsPage />;
   if (section === "accounts" && role === "admin") return <AccountsPage />;
   if (section === "shop-profiles" && role === "admin") return <ShopProfilesPage role="admin" />;

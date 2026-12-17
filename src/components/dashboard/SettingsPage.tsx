@@ -12,8 +12,15 @@ import { ActionButton, Panel } from "./SharedUI";
 
 function formatBytes(bytes: number) { return bytes < 1024 ? `${bytes} bytes` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`; }
 
+function MigrationPanel() {
+  const { data, error } = useDashboardData('images');
+  if (error) return <p role="alert">{error}</p>;
+  return data ? <BrowserMigrationPanel jewellers={data.jewellers} /> : <p>Loading accounts...</p>;
+}
+
 export default function SettingsPage({ role }: { role: "admin" | "jeweller" }) {
-  const { data, error, reload } = useDashboardData();
+  const [migrationOpen, setMigrationOpen] = useState(false);
+  const { data, error, reload } = useDashboardData('settings');
   const [usage, setUsage] = useState<number | null>(null);
   const [quota, setQuota] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -72,7 +79,7 @@ export default function SettingsPage({ role }: { role: "admin" | "jeweller" }) {
   return <div className="space-y-5">
     <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9a773e]">Workspace</p><h1 className="mt-1 text-2xl font-semibold">Settings</h1><p className="mt-1 text-sm text-slate-500">Preferences, backups and browser storage tools.</p></div>
     <div className="grid gap-5 xl:grid-cols-2">
-      {!demoDashboard && <BrowserMigrationPanel jewellers={data.jewellers} />}
+      {!demoDashboard && <details onToggle={event => setMigrationOpen(event.currentTarget.open)}><summary className="cursor-pointer p-3">Browser migration</summary>{migrationOpen && <MigrationPanel />}</details>}
       <Panel title="Admin preferences" description={demoDashboard ? "Preferences for this demo browser." : "Preferences saved to your account."}>
         <div className="space-y-4">{[{ key: "compactTables" as const, label: "Compact tables", note: "Use denser row spacing in management tables." }, { key: "notifications" as const, label: "Dashboard notifications", note: "Show notification indicators in the header." }].map((item) => <label key={item.key} className="flex items-center justify-between gap-4"><span><span className="block text-sm font-medium text-slate-800">{item.label}</span><span className="mt-1 block text-xs text-slate-500">{item.note}</span></span><input type="checkbox" checked={data.settings[item.key]} onChange={(event) => updateSetting(item.key, event.target.checked)} className="h-4 w-4 accent-[#34473d]" /></label>)}</div>
       </Panel>
